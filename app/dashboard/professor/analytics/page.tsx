@@ -11,7 +11,7 @@ interface RecentCorrection { student_name: string; exam_title: string; score: nu
 interface ExamRow { id: number; title: string; status: string; is_makeup?: boolean; total: number; submitted: number; corrected: number; avg_score: number | null; pass_rate: number | null }
 interface Ratios {
   students_per_proctor:    { participants: number; proctor_slots: number; exams_with_proctors: number; distinct_proctors: number; avg: number | null }
-  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; not_enrolled: number; exams_counted: number }
+  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; not_enrolled: number; outside_formations?: { formation: string; count: number }[]; exams_counted: number }
   students_per_grade:      { total_submitted: number; total_corrected: number; completion_rate: number | null }
   students_per_validation: { total_scored: number; total_validated: number; validation_rate: number | null }
 }
@@ -120,7 +120,7 @@ export default function ProfessorAnalyticsPage() {
                     icon: 'fa-laptop-code', color: '#2563eb', bg: '#dbeafe',
                     label: 'Participation des inscrits',
                     value: data.ratios.students_per_exam.participation_rate != null ? `${data.ratios.students_per_exam.participation_rate}%` : '—',
-                    caption: `${data.ratios.students_per_exam.participants} étudiants inscrits sur ${data.ratios.students_per_exam.total_eligible} ont composé au moins un examen (${data.ratios.students_per_exam.exams_counted} examen(s) tenu(s))${(data.ratios.students_per_exam.not_enrolled ?? 0) > 0 ? ` ; ${data.ratios.students_per_exam.not_enrolled} autre(s) non inscrit(s) à l'UE ont aussi composé` : ''}`,
+                    caption: `${data.ratios.students_per_exam.participants} étudiants inscrits sur ${data.ratios.students_per_exam.total_eligible} ont composé au moins un examen (${data.ratios.students_per_exam.exams_counted} examen(s) tenu(s))${(data.ratios.students_per_exam.not_enrolled ?? 0) > 0 ? ` ; ${data.ratios.students_per_exam.not_enrolled} étudiants d'autres filières ont aussi composé (${(data.ratios.students_per_exam.outside_formations ?? []).map(f => `${f.formation} ${f.count}`).join(', ')}), ils ne sont pas comptés dans ce taux` : ''}`,
                   },
                   {
                     icon: 'fa-clipboard-check', color: '#10b981', bg: '#d1fae5',
