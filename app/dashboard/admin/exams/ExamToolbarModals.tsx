@@ -58,22 +58,43 @@ async function triggerDownload(blob: Blob, filename: string) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   STATISTIQUES
+   STATISTIQUES ET ANALYSE D'UN EXAMEN
+   Chiffres calculés par le serveur sur les copies réellement affichées aux étudiants (jamais une estimation).
 ═══════════════════════════════════════════════════════════════ */
+interface QStat { num: string; type?: string | null; max: number; answered: number; avg_pct: number | null; full_pct: number; blank_pct: number }
 interface StatsData {
-  exam_title?: string; total?: number; submitted?: number; corrected?: number; banned?: number; in_progress?: number;
-  avg_score?: number | null; median_score?: number | null; min_score?: number | null; max_score?: number | null;
-  pass_rate?: number | null; distribution?: number[]; avg_duration_min?: number | null;
-  avg_risk?: number; high_risk_count?: number; pre_sig_rate?: number;
+  exam_title?: string; status?: string | null; is_makeup?: boolean
+  eligible?: number | null; absents?: number | null; participation_rate?: number | null
+  total?: number; submitted?: number; corrected?: number; banned?: number; in_progress?: number
+  avg_score?: number | null; median_score?: number | null; min_score?: number | null; max_score?: number | null
+  std_dev?: number | null; q1_score?: number | null; q3_score?: number | null; zero_count?: number
+  pass_rate?: number | null; histogram?: number[]
+  avg_duration_min?: number | null; median_duration_min?: number | null
+  avg_risk?: number; high_risk_count?: number
+  questions?: QStat[]
 }
 
-function Kpi({ label, value, color = '#1e293b' }: { label: string; value?: string | number | null; color?: string }) {
+const TYPE_LABELS: Record<string, string> = {
+  qcm: 'QCM', qcm_multi: 'QCM multiple', vf: 'Vrai / Faux', open: 'Ouverte', subopen: 'Ouverte', appariement: 'Association', code: 'Code',
+}
+
+function Kpi({ label, value, color = '#1e293b', note }: { label: string; value?: string | number | null; color?: string; note?: string }) {
   return (
-    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px', flex: 1, minWidth: 100 }}>
+    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px', flex: '1 1 120px', minWidth: 110 }}>
       <div style={{ fontSize:24, fontWeight: 800, color: color ?? '#1e293b' }}>{value ?? '—'}</div>
       <div style={{ fontSize:12, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', marginTop: 3 }}>{label}</div>
+      {note && <div style={{ fontSize:12, color: '#94a3b8', marginTop: 2 }}>{note}</div>}
     </div>
   )
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <div style={{ fontSize:13, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 10 }}>{children}</div>
+}
+
+function pctColor(p: number | null | undefined) {
+  if (p == null) return '#94a3b8'
+  return p >= 70 ? '#10b981' : p >= 40 ? '#f59e0b' : '#ef4444'
 }
 
 export function StatsModal({ examId, examTitle, onClose }: { examId: number; examTitle: string; onClose: () => void }) {
@@ -81,6 +102,7 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
   const [data, setData]         = useState<StatsData | null>(null)
   const [loading, setLoading]   = useState(true)
   const [dlCsv, setDlCsv]       = useState(false)
+  const [hardFirst, setHardFirst] = useState(false)
 
   useEffect(() => {
     api.get<StatsData>(`/api/online_exams/${examId}/stats`)
@@ -98,55 +120,131 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
   }
 
   const s = data
-
-  function bar(pct: number, color: string) {
-    return (
-      <div style={{ height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden', marginTop: 3, flex: 1 }}>
-        <div style={{ width: `${Math.min(pct, 100)}%`, height: '100%', background: color, borderRadius: 4 }} />
-      </div>
-    )
-  }
-
-  const distLabels = ['0–4', '5–9', '10–13', '14–16', '17–20']
-  const distColors = ['#ef4444', '#f97316', '#10b981', '#3b82f6', '#2563eb']
-  const maxDist = Math.max(...(s?.distribution ?? [0]))
+  const hist = s?.histogram ?? []
+  const maxHist = Math.max(1, ...hist)
+  const histLabels = ['0–2', '2–4', '4–6', '6–8', '8–10', '10–12', '12–14', '14–16', '16–18', '18–20']
+  const questions = [...(s?.questions ?? [])]
+  if (hardFirst) questions.sort((a, b) => (a.avg_pct ?? 101) - (b.avg_pct ?? 101))
+  const ranked = (s?.questions ?? []).filter(q => q.avg_pct != null && q.answered >= 5)
+  const hardest = ranked.length ? ranked.reduce((m, q) => (q.avg_pct! < m.avg_pct! ? q : m)) : null
+  const easiest = ranked.length ? ranked.reduce((m, q) => (q.avg_pct! > m.avg_pct! ? q : m)) : null
+  const noData = !s || (s.total ?? 0) === 0
 
   return (
-    <Modal onClose={onClose} maxWidth={660}>
-      <ModalHeader icon="fa-chart-bar" color="#2563eb" title="Statistiques" subtitle={s?.exam_title ?? examTitle} onClose={onClose} />
-      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {loading ? <Spinner /> : !s ? <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Aucune donnée</div> : (
+    <Modal onClose={onClose} maxWidth={900}>
+      <ModalHeader icon="fa-chart-bar" color="#2563eb" title="Statistiques et analyse de l'examen" subtitle={s?.exam_title ?? examTitle} onClose={onClose} />
+      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+        {loading ? <Spinner /> : noData ? (
+          <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '30px 0' }}>Aucun étudiant n&apos;a encore eu sa copie sous les yeux pour cet examen.</div>
+        ) : s && (
           <>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Kpi label="Total inscrits" value={s.total} />
-              <Kpi label="Soumis"  value={s.submitted}  color="#2563eb" />
-              <Kpi label="Corrigés" value={s.corrected} color="#0ea5e9" />
-              <Kpi label="Bannis"  value={s.banned}     color="#ef4444" />
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Kpi label="Moyenne"      value={s.avg_score    != null ? s.avg_score + '/20'    : '—'} color={(s.avg_score ?? 0) >= 10 ? '#10b981' : '#ef4444'} />
-              <Kpi label="Médiane"      value={s.median_score != null ? s.median_score + '/20' : '—'} />
-              <Kpi label="Min"          value={s.min_score    != null ? s.min_score + '/20'    : '—'} color="#ef4444" />
-              <Kpi label="Max"          value={s.max_score    != null ? s.max_score + '/20'    : '—'} color="#10b981" />
-              <Kpi label="Taux réussite" value={s.pass_rate   != null ? s.pass_rate + '%'      : '—'} color={(s.pass_rate ?? 0) >= 50 ? '#10b981' : '#ef4444'} />
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Kpi label="Durée moy."  value={s.avg_duration_min ? s.avg_duration_min + ' min' : '—'} />
-              <Kpi label="Risque moy." value={(s.avg_risk ?? 0) + '%'} color={(s.avg_risk ?? 0) >= 40 ? '#f59e0b' : '#10b981'} />
-              <Kpi label="Haut risque" value={s.high_risk_count} color={(s.high_risk_count ?? 0) > 0 ? '#ef4444' : '#10b981'} />
-              <Kpi label="Sig. pré"   value={(s.pre_sig_rate ?? 0) + '%'} color="#2563eb" />
-            </div>
             <div>
-              <div style={{ fontSize:13, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 10 }}>Distribution des notes</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {(s.distribution ?? []).map((n, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize:14.5, color: '#64748b', width: 44, flexShrink: 0 }}>{distLabels[i]}</span>
-                    {bar(maxDist ? n / maxDist * 100 : 0, distColors[i])}
-                    <span style={{ fontSize:14.5, fontWeight: 700, color: '#1e293b', width: 24, textAlign: 'right', flexShrink: 0 }}>{n}</span>
-                  </div>
-                ))}
+              <SectionTitle>Participation</SectionTitle>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Kpi label="Inscrits" value={s.eligible ?? '—'} note={s.is_makeup ? 'rattrapage : étudiants choisis' : undefined} />
+                <Kpi label="Participants" value={s.total} color="#2563eb" note="copie affichée" />
+                {s.absents != null && <Kpi label="Absents" value={s.absents} color={s.absents > 0 ? '#f59e0b' : '#10b981'} />}
+                {s.participation_rate != null && <Kpi label="Participation" value={`${s.participation_rate}%`} color="#2563eb" />}
+                <Kpi label="Copies rendues" value={s.submitted} />
+                <Kpi label="Corrigées" value={s.corrected} color="#0ea5e9" note={`sur ${s.submitted ?? 0} rendues`} />
+                {(s.banned ?? 0) > 0 && <Kpi label="Exclus" value={s.banned} color="#ef4444" />}
+                {(s.in_progress ?? 0) > 0 && <Kpi label="En cours" value={s.in_progress} color="#f59e0b" />}
               </div>
+            </div>
+
+            <div>
+              <SectionTitle>Résultats</SectionTitle>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Kpi label="Moyenne" value={s.avg_score != null ? `${s.avg_score}/20` : '—'} color={(s.avg_score ?? 0) >= 10 ? '#10b981' : '#ef4444'} />
+                <Kpi label="Médiane" value={s.median_score != null ? `${s.median_score}/20` : '—'} note="la moitié au-dessus" />
+                <Kpi label="Écart-type" value={s.std_dev ?? '—'} note="dispersion des notes" />
+                <Kpi label="Min" value={s.min_score != null ? `${s.min_score}/20` : '—'} color="#ef4444" />
+                <Kpi label="Max" value={s.max_score != null ? `${s.max_score}/20` : '—'} color="#10b981" />
+                <Kpi label="Taux de réussite" value={s.pass_rate != null ? `${s.pass_rate}%` : '—'} color={(s.pass_rate ?? 0) >= 50 ? '#10b981' : '#ef4444'} note="copies à 10/20 ou plus" />
+                {s.q1_score != null && s.q3_score != null && <Kpi label="50 % des notes entre" value={`${s.q1_score} et ${s.q3_score}`} />}
+                {(s.zero_count ?? 0) > 0 && <Kpi label="Copies à 0/20" value={s.zero_count} color="#f59e0b" />}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 100%' }}>
+                <SectionTitle>Répartition des notes (nombre de copies par tranche de 2 points)</SectionTitle>
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 150, borderBottom: '1px solid #cbd5e1', padding: '0 2px' }}>
+                  {hist.map((n, i) => (
+                    <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                      <span style={{ fontSize:12.5, fontWeight: 700, color: '#1e293b', marginBottom: 2 }}>{n}</span>
+                      <div style={{ width: '100%', height: `${n / maxHist * 100}%`, minHeight: n > 0 ? 3 : 0, background: i < 5 ? '#ef4444' : '#2563eb', borderRadius: '4px 4px 0 0', opacity: n > 0 ? 1 : .2 }} />
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 6, padding: '4px 2px 0' }}>
+                  {histLabels.map(l => <span key={l} style={{ flex: 1, textAlign: 'center', fontSize:11.5, color: '#64748b' }}>{l}</span>)}
+                </div>
+                <div style={{ fontSize:12.5, color: '#94a3b8', marginTop: 6 }}>Rouge : en dessous de 10/20. Bleu : 10/20 et plus.</div>
+              </div>
+            </div>
+
+            <div>
+              <SectionTitle>Durée et surveillance</SectionTitle>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Kpi label="Durée moyenne" value={s.avg_duration_min ? `${s.avg_duration_min} min` : '—'} />
+                <Kpi label="Durée médiane" value={s.median_duration_min ? `${s.median_duration_min} min` : '—'} />
+                <Kpi label="Risque moyen" value={`${s.avg_risk ?? 0}%`} color={(s.avg_risk ?? 0) >= 40 ? '#f59e0b' : '#10b981'} />
+                <Kpi label="Copies à haut risque" value={s.high_risk_count} color={(s.high_risk_count ?? 0) > 0 ? '#ef4444' : '#10b981'} note="risque de 70 % ou plus" />
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                <SectionTitle>Analyse question par question</SectionTitle>
+                {questions.length > 1 && (
+                  <button onClick={() => setHardFirst(v => !v)} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: 8, padding: '6px 12px', fontSize:13.5, fontWeight: 600, cursor: 'pointer', marginTop: -10 }}>
+                    {hardFirst ? 'Ordre du sujet' : 'Les plus difficiles d’abord'}
+                  </button>
+                )}
+              </div>
+              {questions.length === 0 ? (
+                <div style={{ color: '#64748b', fontSize:14.5 }}>Pas encore de détail par question : il apparaît quand les copies sont corrigées question par question.</div>
+              ) : (
+                <>
+                  {hardest && easiest && hardest.num !== easiest.num && (
+                    <div style={{ fontSize:14.5, color: '#334155', marginBottom: 10, lineHeight: 1.6 }}>
+                      Question la mieux réussie : <strong>n°{easiest.num}</strong> ({easiest.avg_pct}%). Question la plus difficile : <strong>n°{hardest.num}</strong> ({hardest.avg_pct}%).
+                    </div>
+                  )}
+                  <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'auto', maxHeight: 360 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
+                      <thead>
+                        <tr style={{ background: '#f8fafc', position: 'sticky', top: 0 }}>
+                          {['N°', 'Type', 'Barème', 'Réussite moyenne', 'Copies à la note maximale', 'Sans réponse'].map(h => (
+                            <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize:12.5, textTransform: 'uppercase', color: '#64748b', fontWeight: 600, borderBottom: '2px solid #e2e8f0', whiteSpace: 'nowrap' }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {questions.map(q => (
+                          <tr key={q.num} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                            <td style={{ padding: '7px 10px', fontWeight: 700, fontSize:14.5 }}>{q.num}</td>
+                            <td style={{ padding: '7px 10px', fontSize:14, color: '#64748b' }}>{q.type ? (TYPE_LABELS[q.type] ?? q.type) : '—'}</td>
+                            <td style={{ padding: '7px 10px', fontSize:14, color: '#64748b', whiteSpace: 'nowrap' }}>{q.max} pt</td>
+                            <td style={{ padding: '7px 10px', minWidth: 170 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                                  <div style={{ width: `${Math.min(q.avg_pct ?? 0, 100)}%`, height: '100%', background: pctColor(q.avg_pct) }} />
+                                </div>
+                                <span style={{ fontSize:14, fontWeight: 700, color: pctColor(q.avg_pct), width: 48, textAlign: 'right' }}>{q.avg_pct != null ? `${q.avg_pct}%` : '—'}</span>
+                              </div>
+                            </td>
+                            <td style={{ padding: '7px 10px', fontSize:14, color: '#334155' }}>{q.full_pct}%</td>
+                            <td style={{ padding: '7px 10px', fontSize:14, color: q.blank_pct >= 20 ? '#b45309' : '#64748b' }}>{q.blank_pct}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style={{ fontSize:12.5, color: '#94a3b8', marginTop: 6 }}>Réussite moyenne = points obtenus / points possibles, sur les copies corrigées. Une question réussie par moins de 40 % des étudiants est à revoir.</div>
+                </>
+              )}
             </div>
           </>
         )}

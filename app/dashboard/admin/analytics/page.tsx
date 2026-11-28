@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import api from '@/lib/api'
 import { fmtScore } from '@/lib/format'
 import { useToast } from '@/contexts/ToastContext'
+import { StatsModal } from '@/app/dashboard/admin/exams/ExamToolbarModals'
 
 interface AdminDashboard {
   total_users?: number
@@ -31,6 +32,7 @@ interface RecentCorrection {
   corrected_at: string
 }
 
+interface ExamRow { id: number; title: string; status: string; is_makeup?: boolean; total: number; submitted: number; corrected: number; avg_score: number | null; pass_rate: number | null }
 interface Ratios {
   students_per_proctor:    { participants: number; proctor_slots: number; exams_with_proctors: number; distinct_proctors: number; avg: number | null }
   students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; exams_counted: number }
@@ -50,6 +52,7 @@ interface ExamAnalytics {
   top_exams?: ExamStat[]
   bottom_exams?: ExamStat[]
   recent_corrections?: RecentCorrection[]
+  exam_stats?: ExamRow[]
   ratios?: Ratios
 }
 
@@ -73,6 +76,7 @@ export default function AdminAnalyticsPage() {
   const [dash, setDash]   = useState<AdminDashboard>({})
   const [exams, setExams] = useState<ExamAnalytics>({})
   const [loading, setLoading] = useState(true)
+  const [statsExam, setStatsExam] = useState<{ id: number; title: string } | null>(null)
 
   useEffect(() => { load() }, [])
 
@@ -221,19 +225,19 @@ export default function AdminAnalyticsPage() {
                     icon: 'fa-user-shield', color: '#0d9488', bg: '#ccfbf1',
                     label: 'Participants / surveillant',
                     value: exams.ratios.students_per_proctor.avg != null ? exams.ratios.students_per_proctor.avg : '—',
-                    caption: `{exams.ratios.students_per_proctor.participants} participant(s) pour {exams.ratios.students_per_proctor.proctor_slots} affectation(s) de surveillant, sur {exams.ratios.students_per_proctor.exams_with_proctors} examen(s)`,
+                    caption: `${exams.ratios.students_per_proctor.participants} participant(s) pour ${exams.ratios.students_per_proctor.proctor_slots} affectation(s) de surveillant, sur ${exams.ratios.students_per_proctor.exams_with_proctors} examen(s)`,
                   },
                   {
                     icon: 'fa-laptop-code', color: '#2563eb', bg: '#dbeafe',
                     label: 'Participation des inscrits',
                     value: exams.ratios.students_per_exam.participation_rate != null ? `${exams.ratios.students_per_exam.participation_rate}%` : '—',
-                    caption: `{exams.ratios.students_per_exam.participants} copie(s) affichée(s) pour {exams.ratios.students_per_exam.total_eligible} inscrit(s), sur {exams.ratios.students_per_exam.exams_counted} examen(s) tenu(s)`,
+                    caption: `${exams.ratios.students_per_exam.participants} copie(s) affichée(s) pour ${exams.ratios.students_per_exam.total_eligible} inscrit(s), sur ${exams.ratios.students_per_exam.exams_counted} examen(s) tenu(s)`,
                   },
                   {
                     icon: 'fa-clipboard-check', color: '#10b981', bg: '#d1fae5',
                     label: 'Copies notées',
                     value: exams.ratios.students_per_grade.completion_rate != null ? `${exams.ratios.students_per_grade.completion_rate}%` : '—',
-                    caption: `{exams.ratios.students_per_grade.total_corrected} corrigée(s) sur {exams.ratios.students_per_grade.total_submitted} rendue(s)`,
+                    caption: `${exams.ratios.students_per_grade.total_corrected} corrigée(s) sur ${exams.ratios.students_per_grade.total_submitted} rendue(s)`,
                   },
                 ].map(({ icon, color, bg, label, value, caption }) => (
                   <div key={label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px' }}>
@@ -303,6 +307,44 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
           )}
+
+          {/* ── Résultats par examen : chaque ligne ouvre l'analyse détaillée ── */}
+          {(exams.exam_stats ?? []).filter(e => e.total > 0).length > 0 && (
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 16, marginBottom: 20 }}>
+              <h3 style={{ margin: '0 0 12px', fontSize:15.5, fontWeight: 700, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '.05em', display: 'flex', alignItems: 'center', gap: 7 }}>
+                <i className="fas fa-list-check" style={{ color: '#2563eb' }} />Résultats par examen
+              </h3>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+                  <thead>
+                    <tr style={{ background: '#f8fafc' }}>
+                      {['Examen', 'Statut', 'Participants', 'Corrigées', 'Moyenne', 'Réussite', ''].map(h => (
+                        <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize:13, color: '#64748b', fontWeight: 700, textTransform: 'uppercase', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(exams.exam_stats ?? []).filter(e => e.total > 0).sort((a, b) => b.id - a.id).map(e => (
+                      <tr key={e.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '8px 10px', fontSize:15.5, fontWeight: 600 }}>{e.title}{e.is_makeup && <span style={{ marginLeft: 8, fontSize:12, fontWeight: 600, color: '#b45309', background: '#fef3c7', borderRadius: 6, padding: '2px 7px' }}>Rattrapage</span>}</td>
+                        <td style={{ padding: '8px 10px', fontSize:14.5, color: '#64748b' }}>{STATUS_LABELS[e.status]?.label ?? e.status}</td>
+                        <td style={{ padding: '8px 10px', fontSize:15.5 }}>{e.total}</td>
+                        <td style={{ padding: '8px 10px', fontSize:15.5 }}>{e.corrected}<span style={{ color: '#94a3b8', fontSize:13 }}> / {e.submitted}</span></td>
+                        <td style={{ padding: '8px 10px', fontSize:15.5, fontWeight: 700, color: e.avg_score != null ? scoreColor(e.avg_score) : '#94a3b8' }}>{e.avg_score != null ? `${fmtScore(e.avg_score)}/20` : '—'}</td>
+                        <td style={{ padding: '8px 10px', fontSize:15.5 }}>{e.pass_rate != null ? `${e.pass_rate}%` : '—'}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                          <button onClick={() => setStatsExam({ id: e.id, title: e.title })} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: 8, padding: '6px 12px', fontSize:14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                            <i className="fas fa-chart-bar" style={{ marginRight: 6 }} />Voir l&apos;analyse
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {statsExam && <StatsModal examId={statsExam.id} examTitle={statsExam.title} onClose={() => setStatsExam(null)} />}
 
           {/* Corrections récentes */}
           {(exams.recent_corrections ?? []).length > 0 && (
