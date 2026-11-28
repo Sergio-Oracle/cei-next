@@ -64,7 +64,7 @@ async function triggerDownload(blob: Blob, filename: string) {
 interface QStat { num: string; type?: string | null; max: number; answered: number; avg_pct: number | null; full_pct: number; blank_pct: number }
 interface StatsData {
   exam_title?: string; status?: string | null; is_makeup?: boolean
-  eligible?: number | null; absents?: number | null; participation_rate?: number | null
+  eligible?: number | null; absents?: number | null; participation_rate?: number | null; present_enrolled?: number | null; not_enrolled?: number | null
   total?: number; submitted?: number; corrected?: number; banned?: number; in_progress?: number
   avg_score?: number | null; median_score?: number | null; min_score?: number | null; max_score?: number | null
   std_dev?: number | null; q1_score?: number | null; q3_score?: number | null
@@ -144,9 +144,9 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
               <SectionTitle>Participation</SectionTitle>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <Kpi label="Inscrits" value={s.eligible ?? '—'} note={s.is_makeup ? 'rattrapage : étudiants choisis' : undefined} />
-                <Kpi label="Participants" value={s.total} color="#2563eb" note="copie affichée" />
+                <Kpi label="Ont composé" value={s.total} color="#2563eb" note={(s.not_enrolled ?? 0) > 0 ? `dont ${s.not_enrolled} non inscrit(s) à l'UE` : 'copie affichée'} />
                 {s.absents != null && <Kpi label="Absents" value={s.absents} color={s.absents > 0 ? '#f59e0b' : '#10b981'} />}
-                {s.participation_rate != null && <Kpi label="Participation" value={`${s.participation_rate}%`} color="#2563eb" />}
+                {s.participation_rate != null && <Kpi label="Participation" value={`${s.participation_rate}%`} color="#2563eb" note={`${s.present_enrolled ?? 0} inscrits sur ${s.eligible ?? 0}`} />}
                 <Kpi label="Copies rendues" value={s.submitted} />
                 <Kpi label="Corrigées" value={s.corrected} color="#0ea5e9" note={`sur ${s.submitted ?? 0} rendues`} />
                 {(s.banned ?? 0) > 0 && <Kpi label="Exclus" value={s.banned} color="#ef4444" />}

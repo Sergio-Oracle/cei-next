@@ -35,7 +35,7 @@ interface RecentCorrection {
 interface ExamRow { id: number; title: string; status: string; is_makeup?: boolean; total: number; submitted: number; corrected: number; avg_score: number | null; pass_rate: number | null }
 interface Ratios {
   students_per_proctor:    { participants: number; proctor_slots: number; exams_with_proctors: number; distinct_proctors: number; avg: number | null }
-  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; exams_counted: number }
+  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; not_enrolled: number; exams_counted: number }
   students_per_grade:      { total_submitted: number; total_corrected: number; completion_rate: number | null }
   students_per_validation: { total_scored: number; total_validated: number; validation_rate: number | null }
 }
@@ -43,6 +43,7 @@ interface Ratios {
 interface ExamAnalytics {
   total_exams?: number
   exams_held?: number
+  distinct_students?: number
   total_attempts?: number
   total_submitted?: number
   total_corrected?: number
@@ -195,8 +196,8 @@ export default function AdminAnalyticsPage() {
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
                 {[
                   { icon: 'fa-laptop-code',    label: 'Examens tenus',     value: exams.exams_held ?? 0,         note: `sur ${exams.total_exams ?? 0} créé(s)`, color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-users',           label: 'Participants',      value: exams.total_attempts ?? 0,    note: 'copies affichées aux étudiants', color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-clipboard-check', label: 'Copies corrigées',  value: exams.total_corrected ?? 0,   note: `sur ${exams.total_submitted ?? 0} rendue(s)`, color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-users',           label: 'Étudiants ayant composé', value: exams.distinct_students ?? exams.total_attempts ?? 0, note: `${exams.total_attempts ?? 0} copies au total (un étudiant qui passe 2 examens fait 2 copies)`, color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-clipboard-check', label: 'Copies corrigées',  value: exams.total_corrected ?? 0,   note: `sur ${exams.total_submitted ?? 0} copie(s) rendue(s)`, color: '#2563eb', bg: '#eff6ff' },
                   { icon: 'fa-star',            label: 'Moyenne',           value: exams.overall_avg != null ? `${fmtScore(exams.overall_avg)}/20` : '—', note: 'de toutes les copies corrigées', color: '#2563eb', bg: '#eff6ff' },
                   { icon: 'fa-trophy',          label: 'Taux de réussite',  value: exams.overall_pass_rate != null ? `${exams.overall_pass_rate}%` : '—', note: 'copies à 10/20 ou plus', color: '#2563eb', bg: '#eff6ff' },
                 ].map(({ icon, label, value, note, color, bg }) => (
@@ -223,15 +224,15 @@ export default function AdminAnalyticsPage() {
                 {[
                   {
                     icon: 'fa-user-shield', color: '#0d9488', bg: '#ccfbf1',
-                    label: 'Participants / surveillant',
+                    label: 'Étudiants par surveillant',
                     value: exams.ratios.students_per_proctor.avg != null ? exams.ratios.students_per_proctor.avg : '—',
-                    caption: `${exams.ratios.students_per_proctor.participants} participant(s) pour ${exams.ratios.students_per_proctor.proctor_slots} affectation(s) de surveillant, sur ${exams.ratios.students_per_proctor.exams_with_proctors} examen(s)`,
+                    caption: `${exams.ratios.students_per_proctor.participants} copies surveillées pour ${exams.ratios.students_per_proctor.proctor_slots} affectation(s) de surveillant (un surveillant par examen), sur ${exams.ratios.students_per_proctor.exams_with_proctors} examen(s)`,
                   },
                   {
                     icon: 'fa-laptop-code', color: '#2563eb', bg: '#dbeafe',
                     label: 'Participation des inscrits',
                     value: exams.ratios.students_per_exam.participation_rate != null ? `${exams.ratios.students_per_exam.participation_rate}%` : '—',
-                    caption: `${exams.ratios.students_per_exam.participants} copie(s) affichée(s) pour ${exams.ratios.students_per_exam.total_eligible} inscrit(s), sur ${exams.ratios.students_per_exam.exams_counted} examen(s) tenu(s)`,
+                    caption: `${exams.ratios.students_per_exam.participants} étudiants inscrits sur ${exams.ratios.students_per_exam.total_eligible} ont composé au moins un examen (${exams.ratios.students_per_exam.exams_counted} examen(s) tenu(s))${(exams.ratios.students_per_exam.not_enrolled ?? 0) > 0 ? ` ; ${exams.ratios.students_per_exam.not_enrolled} autre(s) non inscrit(s) à l'UE ont aussi composé` : ''}`,
                   },
                   {
                     icon: 'fa-clipboard-check', color: '#10b981', bg: '#d1fae5',
