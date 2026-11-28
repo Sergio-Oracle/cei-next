@@ -64,7 +64,7 @@ async function triggerDownload(blob: Blob, filename: string) {
 interface QStat { num: string; type?: string | null; max: number; answered: number; avg_pct: number | null; full_pct: number; blank_pct: number }
 interface StatsData {
   exam_title?: string; status?: string | null; is_makeup?: boolean
-  eligible?: number | null; absents?: number | null; participation_rate?: number | null; present_enrolled?: number | null; not_enrolled?: number | null; outside_formations?: { formation: string; count: number }[]
+  eligible?: number | null; absents?: number | null; participation_rate?: number | null; present_enrolled?: number | null; not_enrolled?: number | null; exam_formation?: string | null; origin?: { formation: string; count: number }[]
   total?: number; submitted?: number; corrected?: number; banned?: number; in_progress?: number
   avg_score?: number | null; median_score?: number | null; min_score?: number | null; max_score?: number | null
   std_dev?: number | null; q1_score?: number | null; q3_score?: number | null
@@ -140,19 +140,50 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
           <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '30px 0' }}>Aucun étudiant n&apos;a encore eu sa copie sous les yeux pour cet examen.</div>
         ) : s && (
           <>
+            {s.eligible != null && (
+              <div>
+                <SectionTitle>Participation des inscrits{s.exam_formation ? ` (${s.exam_formation})` : ''}</SectionTitle>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <Kpi label="Inscrits à l'UE" value={s.eligible} />
+                  <Kpi label="Inscrits ayant composé" value={s.present_enrolled ?? 0} color="#2563eb" />
+                  <Kpi label="Absents" value={s.absents ?? 0} color={(s.absents ?? 0) > 0 ? '#f59e0b' : '#10b981'} note="inscrits sans copie" />
+                  <Kpi label="Participation" value={s.participation_rate != null ? `${s.participation_rate}%` : '—'} color="#2563eb" note="inscrits ayant composé / inscrits" />
+                </div>
+              </div>
+            )}
+
             <div>
-              <SectionTitle>Participation</SectionTitle>
+              <SectionTitle>Copies</SectionTitle>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <Kpi label="Inscrits" value={s.eligible ?? '—'} note={s.is_makeup ? 'rattrapage : étudiants choisis' : undefined} />
-                <Kpi label="Ont composé" value={s.total} color="#2563eb" note={(s.not_enrolled ?? 0) > 0 ? `dont ${s.not_enrolled} d'autres filières : ${(s.outside_formations ?? []).map(f => `${f.formation} ${f.count}`).join(', ')}` : 'copie affichée'} />
-                {s.absents != null && <Kpi label="Absents" value={s.absents} color={s.absents > 0 ? '#f59e0b' : '#10b981'} />}
-                {s.participation_rate != null && <Kpi label="Participation" value={`${s.participation_rate}%`} color="#2563eb" note={`${s.present_enrolled ?? 0} des ${s.eligible ?? 0} inscrits à cette UE`} />}
+                <Kpi label="Copies affichées" value={s.total} color="#2563eb" note="tous les étudiants ayant composé" />
                 <Kpi label="Copies rendues" value={s.submitted} />
                 <Kpi label="Corrigées" value={s.corrected} color="#0ea5e9" note={`sur ${s.submitted ?? 0} rendues`} />
                 {(s.banned ?? 0) > 0 && <Kpi label="Exclus" value={s.banned} color="#ef4444" />}
                 {(s.in_progress ?? 0) > 0 && <Kpi label="En cours" value={s.in_progress} color="#f59e0b" />}
               </div>
             </div>
+
+            {(s.origin ?? []).length > 1 && (
+              <div>
+                <SectionTitle>Filière des étudiants ayant composé</SectionTitle>
+                <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden', maxWidth: 420 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <tbody>
+                      {(s.origin ?? []).map(o => (
+                        <tr key={o.formation} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '7px 12px', fontSize:14.5 }}>{o.formation}</td>
+                          <td style={{ padding: '7px 12px', fontSize:14.5, fontWeight: 700, textAlign: 'right' }}>{o.count}</td>
+                        </tr>
+                      ))}
+                      <tr style={{ background: '#f8fafc' }}>
+                        <td style={{ padding: '7px 12px', fontSize:14.5, fontWeight: 700 }}>Total</td>
+                        <td style={{ padding: '7px 12px', fontSize:14.5, fontWeight: 800, textAlign: 'right' }}>{(s.origin ?? []).reduce((t, o) => t + o.count, 0)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             <div>
               <SectionTitle>Résultats</SectionTitle>

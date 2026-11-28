@@ -11,7 +11,7 @@ interface RecentCorrection { student_name: string; exam_title: string; score: nu
 interface ExamRow { id: number; title: string; status: string; is_makeup?: boolean; total: number; submitted: number; corrected: number; avg_score: number | null; pass_rate: number | null }
 interface Ratios {
   students_per_proctor:    { participants: number; proctor_slots: number; exams_with_proctors: number; distinct_proctors: number; avg: number | null }
-  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; not_enrolled: number; outside_formations?: { formation: string; count: number }[]; exams_counted: number }
+  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; exams_counted: number }
   students_per_grade:      { total_submitted: number; total_corrected: number; completion_rate: number | null }
   students_per_validation: { total_scored: number; total_validated: number; validation_rate: number | null }
 }
@@ -21,6 +21,7 @@ interface Analytics {
   status_counts?: Record<string, number>
   top_exams?: ExamStat[]; bottom_exams?: ExamStat[]; recent_corrections?: RecentCorrection[]
   exam_stats?: ExamRow[]
+  students_by_formation?: { formation: string; count: number }[]
   ratios?: Ratios
 }
 
@@ -102,6 +103,23 @@ export default function ProfessorAnalyticsPage() {
             ))}
           </div>
 
+          {/* Étudiants ayant composé, par filière : le total est celui de la carte « Étudiants ayant composé » */}
+          {(data.students_by_formation ?? []).length > 1 && (
+            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 20 }}>
+              <div style={{ fontSize:13, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 10 }}>Étudiants ayant composé, par filière</div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {(data.students_by_formation ?? []).map(f => (
+                  <div key={f.formation} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '8px 14px' }}>
+                    <span style={{ fontSize:18, fontWeight: 800, color: '#1e3a8a' }}>{f.count}</span> <span style={{ fontSize:13.5, color: '#64748b' }}>{f.formation}</span>
+                  </div>
+                ))}
+                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, padding: '8px 14px' }}>
+                  <span style={{ fontSize:18, fontWeight: 800, color: '#1e3a8a' }}>{(data.students_by_formation ?? []).reduce((t, f) => t + f.count, 0)}</span> <span style={{ fontSize:13.5, color: '#1d4ed8', fontWeight: 600 }}>au total</span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* ── Ratios (Retour #21) ── */}
           {data.ratios && (
             <div style={{ marginBottom: 24 }}>
@@ -120,7 +138,7 @@ export default function ProfessorAnalyticsPage() {
                     icon: 'fa-laptop-code', color: '#2563eb', bg: '#dbeafe',
                     label: 'Participation des inscrits',
                     value: data.ratios.students_per_exam.participation_rate != null ? `${data.ratios.students_per_exam.participation_rate}%` : '—',
-                    caption: `${data.ratios.students_per_exam.participants} étudiants inscrits sur ${data.ratios.students_per_exam.total_eligible} ont composé au moins un examen (${data.ratios.students_per_exam.exams_counted} examen(s) tenu(s))${(data.ratios.students_per_exam.not_enrolled ?? 0) > 0 ? ` ; ${data.ratios.students_per_exam.not_enrolled} étudiants d'autres filières ont aussi composé (${(data.ratios.students_per_exam.outside_formations ?? []).map(f => `${f.formation} ${f.count}`).join(', ')}), ils ne sont pas comptés dans ce taux` : ''}`,
+                    caption: `${data.ratios.students_per_exam.participants} des ${data.ratios.students_per_exam.total_eligible} étudiants inscrits aux UE de ces examens ont composé au moins un examen (${data.ratios.students_per_exam.exams_counted} examen(s) tenu(s))`,
                   },
                   {
                     icon: 'fa-clipboard-check', color: '#10b981', bg: '#d1fae5',
