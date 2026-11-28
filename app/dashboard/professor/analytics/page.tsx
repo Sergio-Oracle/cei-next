@@ -8,13 +8,13 @@ import { useToast } from '@/contexts/ToastContext'
 interface ExamStat { title: string; avg_score: number; pass_rate: number; corrected: number }
 interface RecentCorrection { student_name: string; exam_title: string; score: number | null; corrected_at: string }
 interface Ratios {
-  students_per_proctor:    { total_assignments: number; distinct_proctors: number; avg: number | null }
-  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null }
+  students_per_proctor:    { participants: number; proctor_slots: number; exams_with_proctors: number; distinct_proctors: number; avg: number | null }
+  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; exams_counted: number }
   students_per_grade:      { total_submitted: number; total_corrected: number; completion_rate: number | null }
   students_per_validation: { total_scored: number; total_validated: number; validation_rate: number | null }
 }
 interface Analytics {
-  total_exams?: number; total_attempts?: number; total_submitted?: number; total_corrected?: number
+  total_exams?: number; exams_held?: number; total_attempts?: number; total_submitted?: number; total_corrected?: number
   overall_avg?: number | null; overall_pass_rate?: number | null
   status_counts?: Record<string, number>
   top_exams?: ExamStat[]; bottom_exams?: ExamStat[]; recent_corrections?: RecentCorrection[]
@@ -81,19 +81,19 @@ export default function ProfessorAnalyticsPage() {
           {/* ── KPI Cards ── */}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 24 }}>
             {[
-              { icon: 'fa-laptop-code',     label: 'Examens',          value: data.total_exams ?? 0,      color: '#2563eb', bg: '#eff6ff' },
-              { icon: 'fa-users',            label: 'Tentatives',       value: data.total_attempts ?? 0,   color: '#2563eb', bg: '#eff6ff' },
-              { icon: 'fa-paper-plane',      label: 'Soumissions',      value: data.total_submitted ?? 0,  color: '#2563eb', bg: '#eff6ff' },
-              { icon: 'fa-clipboard-check',  label: 'Copies corrigées', value: data.total_corrected ?? 0,  color: '#2563eb', bg: '#eff6ff' },
-              { icon: 'fa-star',             label: 'Moyenne globale',  value: data.overall_avg != null ? `${fmtScore(data.overall_avg)}/20` : '—', color: '#2563eb', bg: '#eff6ff' },
-              { icon: 'fa-trophy',           label: 'Taux de réussite', value: data.overall_pass_rate != null ? `${data.overall_pass_rate}%` : '—', color: '#2563eb', bg: '#eff6ff' },
-            ].map(({ icon, label, value, color, bg }) => (
+              { icon: 'fa-laptop-code',    label: 'Examens tenus',     value: data.exams_held ?? 0,         note: `sur ${data.total_exams ?? 0} créé(s)`, color: '#2563eb', bg: '#eff6ff' },
+              { icon: 'fa-users',           label: 'Participants',      value: data.total_attempts ?? 0,    note: 'copies affichées aux étudiants', color: '#2563eb', bg: '#eff6ff' },
+              { icon: 'fa-clipboard-check', label: 'Copies corrigées',  value: data.total_corrected ?? 0,   note: `sur ${data.total_submitted ?? 0} rendue(s)`, color: '#2563eb', bg: '#eff6ff' },
+              { icon: 'fa-star',            label: 'Moyenne',           value: data.overall_avg != null ? `${fmtScore(data.overall_avg)}/20` : '—', note: 'de toutes les copies corrigées', color: '#2563eb', bg: '#eff6ff' },
+              { icon: 'fa-trophy',          label: 'Taux de réussite',  value: data.overall_pass_rate != null ? `${data.overall_pass_rate}%` : '—', note: 'copies à 10/20 ou plus', color: '#2563eb', bg: '#eff6ff' },
+            ].map(({ icon, label, value, note, color, bg }) => (
               <div key={label} style={{ flex: '1 1 130px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 18px' }}>
                 <div style={{ width: 36, height: 36, borderRadius: 8, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                   <i className={`fas ${icon}`} style={{ color, fontSize: 17 }} />
                 </div>
                 <div style={{ fontSize:24, fontWeight: 800, color: '#1e3a8a' }}>{value}</div>
                 <div style={{ fontSize:13, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', marginTop: 2 }}>{label}</div>
+                {note && <div style={{ fontSize:12, color: '#94a3b8', marginTop: 3 }}>{note}</div>}
               </div>
             ))}
           </div>
@@ -104,31 +104,25 @@ export default function ProfessorAnalyticsPage() {
               <h3 style={{ margin: '0 0 12px', fontSize:15.5, fontWeight: 700, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '.05em', display: 'flex', alignItems: 'center', gap: 7 }}>
                 <i className="fas fa-scale-balanced" style={{ color: '#0d9488' }} />Ratios
               </h3>
-              <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14 }}>
+              <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14 }}>
                 {[
                   {
                     icon: 'fa-user-shield', color: '#0d9488', bg: '#ccfbf1',
-                    label: 'Étudiants / surveillant',
+                    label: 'Participants / surveillant',
                     value: data.ratios.students_per_proctor.avg != null ? data.ratios.students_per_proctor.avg : '—',
-                    caption: `${data.ratios.students_per_proctor.total_assignments} affectation(s) — ${data.ratios.students_per_proctor.distinct_proctors} surveillant(s)`,
+                    caption: `{data.ratios.students_per_proctor.participants} participant(s) pour {data.ratios.students_per_proctor.proctor_slots} affectation(s) de surveillant, sur {data.ratios.students_per_proctor.exams_with_proctors} examen(s)`,
                   },
                   {
                     icon: 'fa-laptop-code', color: '#2563eb', bg: '#dbeafe',
-                    label: 'Étudiants / examen',
-                    value: data.ratios.students_per_exam.avg_attempts != null ? data.ratios.students_per_exam.avg_attempts : '—',
-                    caption: `Éligibles en moy. ${data.ratios.students_per_exam.avg_eligible ?? '—'}/examen — participation ${data.ratios.students_per_exam.participation_rate != null ? data.ratios.students_per_exam.participation_rate + '%' : '—'}`,
+                    label: 'Participation des inscrits',
+                    value: data.ratios.students_per_exam.participation_rate != null ? `${data.ratios.students_per_exam.participation_rate}%` : '—',
+                    caption: `{data.ratios.students_per_exam.participants} copie(s) affichée(s) pour {data.ratios.students_per_exam.total_eligible} inscrit(s), sur {data.ratios.students_per_exam.exams_counted} examen(s) tenu(s)`,
                   },
                   {
                     icon: 'fa-clipboard-check', color: '#10b981', bg: '#d1fae5',
-                    label: 'Étudiants / note',
+                    label: 'Copies notées',
                     value: data.ratios.students_per_grade.completion_rate != null ? `${data.ratios.students_per_grade.completion_rate}%` : '—',
-                    caption: `${data.ratios.students_per_grade.total_corrected}/${data.ratios.students_per_grade.total_submitted} soumission(s) corrigée(s)`,
-                  },
-                  {
-                    icon: 'fa-trophy', color: '#f59e0b', bg: '#fef3c7',
-                    label: 'Étudiants / validation',
-                    value: data.ratios.students_per_validation.validation_rate != null ? `${data.ratios.students_per_validation.validation_rate}%` : '—',
-                    caption: `${data.ratios.students_per_validation.total_validated}/${data.ratios.students_per_validation.total_scored} noté(s) validé(s) (≥10)`,
+                    caption: `{data.ratios.students_per_grade.total_corrected} corrigée(s) sur {data.ratios.students_per_grade.total_submitted} rendue(s)`,
                   },
                 ].map(({ icon, color, bg, label, value, caption }) => (
                   <div key={label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px' }}>
@@ -216,7 +210,7 @@ export default function ProfessorAnalyticsPage() {
               </div>
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize:15.5, fontWeight: 700, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '.05em', display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <i className="fas fa-arrow-down" style={{ color: '#ef4444' }} />Examens à améliorer
+                  <i className="fas fa-arrow-down" style={{ color: '#ef4444' }} />Moyennes les plus basses
                 </h3>
                 {(data.bottom_exams ?? []).length === 0
                   ? <p style={{ color: '#94a3b8', fontSize:14.5 }}>Min. 2 copies corrigées requises</p>

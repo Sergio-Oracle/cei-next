@@ -10,6 +10,7 @@ interface AdminDashboard {
   total_students?: number
   total_professors?: number
   total_surveillants?: number
+  total_autres?: number
   total_subjects?: number
   total_papers?: number
   total_corrected_papers?: number
@@ -31,14 +32,15 @@ interface RecentCorrection {
 }
 
 interface Ratios {
-  students_per_proctor:    { total_assignments: number; distinct_proctors: number; avg: number | null }
-  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null }
+  students_per_proctor:    { participants: number; proctor_slots: number; exams_with_proctors: number; distinct_proctors: number; avg: number | null }
+  students_per_exam:       { avg_eligible: number | null; avg_attempts: number | null; participation_rate: number | null; participants: number; total_eligible: number; exams_counted: number }
   students_per_grade:      { total_submitted: number; total_corrected: number; completion_rate: number | null }
   students_per_validation: { total_scored: number; total_validated: number; validation_rate: number | null }
 }
 
 interface ExamAnalytics {
   total_exams?: number
+  exams_held?: number
   total_attempts?: number
   total_submitted?: number
   total_corrected?: number
@@ -120,11 +122,11 @@ export default function AdminAnalyticsPage() {
             </p>
             <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
               {[
-                { icon: 'fa-users',              label: 'Total utilisateurs',  value: dash.total_users ?? 0,              color: '#2563eb', bg: '#eff6ff' },
+                { icon: 'fa-users',              label: 'Total utilisateurs',  value: dash.total_users ?? 0,              note: (dash.total_autres ?? 0) > 0 ? `dont ${dash.total_autres} administrateur(s), responsable(s) d'examen et superviseur(s)` : undefined, color: '#2563eb', bg: '#eff6ff' },
                 { icon: 'fa-user-graduate',       label: 'Étudiants',          value: dash.total_students ?? 0,           color: '#2563eb', bg: '#eff6ff' },
                 { icon: 'fa-chalkboard-teacher',  label: 'Professeurs',        value: dash.total_professors ?? 0,         color: '#2563eb', bg: '#eff6ff' },
                 { icon: 'fa-eye',                 label: 'Surveillants',       value: dash.total_surveillants ?? 0,       color: '#2563eb', bg: '#eff6ff' },
-              ].map(({ icon, label, value, color, bg }) => (
+              ].map(({ icon, label, value, note, color, bg }: { icon: string; label: string; value: number; note?: string; color: string; bg: string }) => (
                 <div key={label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 40, height: 40, borderRadius: 9, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <i className={`fas ${icon}`} style={{ color, fontSize: 19 }} />
@@ -132,6 +134,7 @@ export default function AdminAnalyticsPage() {
                   <div>
                     <p style={{ margin: 0, fontSize:24, fontWeight: 800, color: '#1e3a8a' }}>{value}</p>
                     <p style={{ margin: 0, fontSize:13, color: '#64748b' }}>{label}</p>
+                    {note && <p style={{ margin: '2px 0 0', fontSize:12, color: '#94a3b8' }}>{note}</p>}
                   </div>
                 </div>
               ))}
@@ -141,15 +144,17 @@ export default function AdminAnalyticsPage() {
           {/* Section copies et examens */}
           <div style={{ marginBottom: 8 }}>
             <p style={{ fontSize:13, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.08em', margin: '0 0 10px' }}>
-              <i className="fas fa-file-alt" style={{ marginRight: 6 }} />Sujets & Corrections
+              <i className="fas fa-file-alt" style={{ marginRight: 6 }} />Sujets & Réclamations
             </p>
             <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
               {[
                 { icon: 'fa-file-alt',          label: 'Sujets créés',        value: dash.total_subjects ?? 0,            color: '#2563eb', bg: '#eff6ff' },
-                { icon: 'fa-file',              label: 'Copies totales',      value: dash.total_papers ?? 0,              color: '#2563eb', bg: '#eff6ff' },
-                { icon: 'fa-clipboard-check',   label: 'Copies corrigées',   value: dash.total_corrected_papers ?? 0,    color: '#2563eb', bg: '#eff6ff' },
+                ...((dash.total_papers ?? 0) > 0 ? [
+                  { icon: 'fa-file',            label: 'Copies papier',       value: dash.total_papers ?? 0,              color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-clipboard-check', label: 'Copies papier corrigées', value: dash.total_corrected_papers ?? 0, color: '#2563eb', bg: '#eff6ff' },
+                ] : []),
                 { icon: 'fa-exclamation-triangle', label: 'Réclamations en attente', value: dash.pending_reclamations ?? 0, color: '#2563eb', bg: '#eff6ff' },
-              ].map(({ icon, label, value, color, bg }) => (
+              ].map(({ icon, label, value, note, color, bg }: { icon: string; label: string; value: number; note?: string; color: string; bg: string }) => (
                 <div key={label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ width: 40, height: 40, borderRadius: 9, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <i className={`fas ${icon}`} style={{ color, fontSize: 19 }} />
@@ -157,6 +162,7 @@ export default function AdminAnalyticsPage() {
                   <div>
                     <p style={{ margin: 0, fontSize:24, fontWeight: 800, color: '#1e3a8a' }}>{value}</p>
                     <p style={{ margin: 0, fontSize:13, color: '#64748b' }}>{label}</p>
+                    {note && <p style={{ margin: '2px 0 0', fontSize:12, color: '#94a3b8' }}>{note}</p>}
                   </div>
                 </div>
               ))}
@@ -184,19 +190,19 @@ export default function AdminAnalyticsPage() {
               </p>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
                 {[
-                  { icon: 'fa-laptop-code',    label: 'Examens',          value: exams.total_exams ?? 0,      color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-users',           label: 'Tentatives',       value: exams.total_attempts ?? 0,   color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-paper-plane',     label: 'Soumissions',      value: exams.total_submitted ?? 0,  color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-clipboard-check', label: 'Corrigées',        value: exams.total_corrected ?? 0,  color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-star',            label: 'Moyenne globale',  value: exams.overall_avg != null ? `${fmtScore(exams.overall_avg)}/20` : '—', color: '#2563eb', bg: '#eff6ff' },
-                  { icon: 'fa-trophy',          label: 'Taux réussite',    value: exams.overall_pass_rate != null ? `${exams.overall_pass_rate}%` : '—', color: '#2563eb', bg: '#eff6ff' },
-                ].map(({ icon, label, value, color, bg }) => (
+                  { icon: 'fa-laptop-code',    label: 'Examens tenus',     value: exams.exams_held ?? 0,         note: `sur ${exams.total_exams ?? 0} créé(s)`, color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-users',           label: 'Participants',      value: exams.total_attempts ?? 0,    note: 'copies affichées aux étudiants', color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-clipboard-check', label: 'Copies corrigées',  value: exams.total_corrected ?? 0,   note: `sur ${exams.total_submitted ?? 0} rendue(s)`, color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-star',            label: 'Moyenne',           value: exams.overall_avg != null ? `${fmtScore(exams.overall_avg)}/20` : '—', note: 'de toutes les copies corrigées', color: '#2563eb', bg: '#eff6ff' },
+                  { icon: 'fa-trophy',          label: 'Taux de réussite',  value: exams.overall_pass_rate != null ? `${exams.overall_pass_rate}%` : '—', note: 'copies à 10/20 ou plus', color: '#2563eb', bg: '#eff6ff' },
+                ].map(({ icon, label, value, note, color, bg }) => (
                   <div key={label} style={{ flex: '1 1 130px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 18px' }}>
                     <div style={{ width: 36, height: 36, borderRadius: 8, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                       <i className={`fas ${icon}`} style={{ color, fontSize: 17 }} />
                     </div>
                     <div style={{ fontSize:24, fontWeight: 800, color: '#1e3a8a' }}>{value}</div>
                     <div style={{ fontSize:13, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.05em', marginTop: 2 }}>{label}</div>
+                  {note && <div style={{ fontSize:12, color: '#94a3b8', marginTop: 3 }}>{note}</div>}
                   </div>
                 ))}
               </div>
@@ -209,31 +215,25 @@ export default function AdminAnalyticsPage() {
               <p style={{ fontSize:13, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '.08em', margin: '0 0 10px' }}>
                 <i className="fas fa-scale-balanced" style={{ marginRight: 6, color: '#0d9488' }} />Ratios
               </p>
-              <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14 }}>
+              <div className="grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 14 }}>
                 {[
                   {
                     icon: 'fa-user-shield', color: '#0d9488', bg: '#ccfbf1',
-                    label: 'Étudiants / surveillant',
+                    label: 'Participants / surveillant',
                     value: exams.ratios.students_per_proctor.avg != null ? exams.ratios.students_per_proctor.avg : '—',
-                    caption: `${exams.ratios.students_per_proctor.total_assignments} affectation(s) — ${exams.ratios.students_per_proctor.distinct_proctors} surveillant(s)`,
+                    caption: `{exams.ratios.students_per_proctor.participants} participant(s) pour {exams.ratios.students_per_proctor.proctor_slots} affectation(s) de surveillant, sur {exams.ratios.students_per_proctor.exams_with_proctors} examen(s)`,
                   },
                   {
                     icon: 'fa-laptop-code', color: '#2563eb', bg: '#dbeafe',
-                    label: 'Étudiants / examen',
-                    value: exams.ratios.students_per_exam.avg_attempts != null ? exams.ratios.students_per_exam.avg_attempts : '—',
-                    caption: `Éligibles en moy. ${exams.ratios.students_per_exam.avg_eligible ?? '—'}/examen — participation ${exams.ratios.students_per_exam.participation_rate != null ? exams.ratios.students_per_exam.participation_rate + '%' : '—'}`,
+                    label: 'Participation des inscrits',
+                    value: exams.ratios.students_per_exam.participation_rate != null ? `${exams.ratios.students_per_exam.participation_rate}%` : '—',
+                    caption: `{exams.ratios.students_per_exam.participants} copie(s) affichée(s) pour {exams.ratios.students_per_exam.total_eligible} inscrit(s), sur {exams.ratios.students_per_exam.exams_counted} examen(s) tenu(s)`,
                   },
                   {
                     icon: 'fa-clipboard-check', color: '#10b981', bg: '#d1fae5',
-                    label: 'Étudiants / note',
+                    label: 'Copies notées',
                     value: exams.ratios.students_per_grade.completion_rate != null ? `${exams.ratios.students_per_grade.completion_rate}%` : '—',
-                    caption: `${exams.ratios.students_per_grade.total_corrected}/${exams.ratios.students_per_grade.total_submitted} soumission(s) corrigée(s)`,
-                  },
-                  {
-                    icon: 'fa-trophy', color: '#f59e0b', bg: '#fef3c7',
-                    label: 'Étudiants / validation',
-                    value: exams.ratios.students_per_validation.validation_rate != null ? `${exams.ratios.students_per_validation.validation_rate}%` : '—',
-                    caption: `${exams.ratios.students_per_validation.total_validated}/${exams.ratios.students_per_validation.total_scored} noté(s) validé(s) (≥10)`,
+                    caption: `{exams.ratios.students_per_grade.total_corrected} corrigée(s) sur {exams.ratios.students_per_grade.total_submitted} rendue(s)`,
                   },
                 ].map(({ icon, color, bg, label, value, caption }) => (
                   <div key={label} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px' }}>
@@ -257,7 +257,7 @@ export default function AdminAnalyticsPage() {
                   <i className="fas fa-trophy" style={{ color: '#f59e0b' }} />Meilleurs examens
                 </h3>
                 {(exams.top_exams ?? []).length === 0 ? (
-                  <p style={{ color: '#94a3b8', fontSize:14.5 }}>Pas encore de données (min. 2 copies corrigées)</p>
+                  <p style={{ color: '#94a3b8', fontSize:14.5 }}>Pas encore assez de données (au moins 5 copies corrigées par examen)</p>
                 ) : (
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <tbody>
@@ -279,10 +279,10 @@ export default function AdminAnalyticsPage() {
 
               <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize:15.5, fontWeight: 700, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '.05em', display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <i className="fas fa-arrow-down" style={{ color: '#ef4444' }} />Examens à améliorer
+                  <i className="fas fa-arrow-down" style={{ color: '#ef4444' }} />Moyennes les plus basses
                 </h3>
                 {(exams.bottom_exams ?? []).length === 0 ? (
-                  <p style={{ color: '#94a3b8', fontSize:14.5 }}>Pas encore de données (min. 2 copies corrigées)</p>
+                  <p style={{ color: '#94a3b8', fontSize:14.5 }}>Pas encore assez de données (au moins 5 copies corrigées par examen)</p>
                 ) : (
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <tbody>
