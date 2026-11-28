@@ -69,7 +69,7 @@ interface StatsData {
   avg_score?: number | null; median_score?: number | null; min_score?: number | null; max_score?: number | null
   std_dev?: number | null; q1_score?: number | null; q3_score?: number | null; zero_count?: number
   pass_rate?: number | null; histogram?: number[]
-  avg_duration_min?: number | null; median_duration_min?: number | null
+  avg_duration_min?: number | null; median_duration_min?: number | null; duration_count?: number
   avg_risk?: number; high_risk_count?: number
   questions?: QStat[]
 }
@@ -187,8 +187,8 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
             <div>
               <SectionTitle>Durée et surveillance</SectionTitle>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <Kpi label="Durée moyenne" value={s.avg_duration_min ? `${s.avg_duration_min} min` : '—'} />
-                <Kpi label="Durée médiane" value={s.median_duration_min ? `${s.median_duration_min} min` : '—'} />
+                <Kpi label="Durée moyenne" value={s.avg_duration_min != null ? `${s.avg_duration_min} min` : '—'} note={s.duration_count ? `${s.duration_count} copie(s) remise(s) par l'étudiant` : undefined} />
+                <Kpi label="Durée médiane" value={s.median_duration_min != null ? `${s.median_duration_min} min` : '—'} />
                 <Kpi label="Risque moyen" value={`${s.avg_risk ?? 0}%`} color={(s.avg_risk ?? 0) >= 40 ? '#f59e0b' : '#10b981'} />
                 <Kpi label="Copies à haut risque" value={s.high_risk_count} color={(s.high_risk_count ?? 0) > 0 ? '#ef4444' : '#10b981'} note="risque de 70 % ou plus" />
               </div>
