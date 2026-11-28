@@ -67,10 +67,12 @@ interface StatsData {
   eligible?: number | null; absents?: number | null; participation_rate?: number | null
   total?: number; submitted?: number; corrected?: number; banned?: number; in_progress?: number
   avg_score?: number | null; median_score?: number | null; min_score?: number | null; max_score?: number | null
-  std_dev?: number | null; q1_score?: number | null; q3_score?: number | null; zero_count?: number
+  std_dev?: number | null; q1_score?: number | null; q3_score?: number | null
+  blank_count?: number; avg_score_answered?: number | null; answered_count?: number
+  risk_count?: number; questions_available?: boolean; questions_ambiguous_copies?: number
   pass_rate?: number | null; histogram?: number[]
   avg_duration_min?: number | null; median_duration_min?: number | null; duration_count?: number
-  avg_risk?: number; high_risk_count?: number
+  avg_risk?: number | null; high_risk_count?: number | null
   questions?: QStat[]
 }
 
@@ -162,7 +164,8 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
                 <Kpi label="Max" value={s.max_score != null ? `${s.max_score}/20` : '—'} color="#10b981" />
                 <Kpi label="Taux de réussite" value={s.pass_rate != null ? `${s.pass_rate}%` : '—'} color={(s.pass_rate ?? 0) >= 50 ? '#10b981' : '#ef4444'} note="copies à 10/20 ou plus" />
                 {s.q1_score != null && s.q3_score != null && <Kpi label="50 % des notes entre" value={`${s.q1_score} et ${s.q3_score}`} />}
-                {(s.zero_count ?? 0) > 0 && <Kpi label="Copies à 0/20" value={s.zero_count} color="#f59e0b" />}
+                {(s.blank_count ?? 0) > 0 && <Kpi label="Copies sans aucune réponse" value={s.blank_count} color="#f59e0b" note="notées 0/20, comprises dans les chiffres ci-dessus" />}
+                {(s.blank_count ?? 0) > 0 && s.avg_score_answered != null && <Kpi label="Moyenne hors copies sans réponse" value={`${s.avg_score_answered}/20`} color={(s.avg_score_answered ?? 0) >= 10 ? '#10b981' : '#ef4444'} note={`sur ${s.answered_count ?? 0} copies avec réponses`} />}
               </div>
             </div>
 
@@ -189,8 +192,14 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <Kpi label="Durée moyenne" value={s.avg_duration_min != null ? `${s.avg_duration_min} min` : '—'} note={s.duration_count ? `${s.duration_count} copie(s) remise(s) par l'étudiant` : undefined} />
                 <Kpi label="Durée médiane" value={s.median_duration_min != null ? `${s.median_duration_min} min` : '—'} />
-                <Kpi label="Risque moyen" value={`${s.avg_risk ?? 0}%`} color={(s.avg_risk ?? 0) >= 40 ? '#f59e0b' : '#10b981'} />
-                <Kpi label="Copies à haut risque" value={s.high_risk_count} color={(s.high_risk_count ?? 0) > 0 ? '#ef4444' : '#10b981'} note="risque de 70 % ou plus" />
+                {(s.risk_count ?? 0) > 0 ? (
+                  <>
+                    <Kpi label="Risque moyen" value={`${s.avg_risk ?? 0}%`} color={(s.avg_risk ?? 0) >= 40 ? '#f59e0b' : '#10b981'} />
+                    <Kpi label="Copies à haut risque" value={s.high_risk_count ?? 0} color={(s.high_risk_count ?? 0) > 0 ? '#ef4444' : '#10b981'} note="risque de 70 % ou plus" />
+                  </>
+                ) : (
+                  <Kpi label="Risque de fraude" value="Non disponible" color="#64748b" note="examen passé avant le nouveau calcul du risque (18/11) : valeurs enregistrées non comparables" />
+                )}
               </div>
             </div>
 
@@ -204,7 +213,11 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
                 )}
               </div>
               {questions.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize:14.5 }}>Pas encore de détail par question : il apparaît quand les copies sont corrigées question par question.</div>
+                <div style={{ color: '#64748b', fontSize:14.5, lineHeight: 1.6 }}>
+                  {s.questions_available === false && (s.questions_ambiguous_copies ?? 0) > 0
+                    ? "L'analyse question par question n'est pas fournie pour cet examen : les copies n'ont pas toutes la même numérotation (numéros qui se répètent d'une partie à l'autre ou sujets différents), un numéro ne désigne donc pas toujours la même question. Afficher des pourcentages par numéro serait faux."
+                    : 'Pas encore de détail par question : il apparaît quand les copies sont corrigées question par question.'}
+                </div>
               ) : (
                 <>
                   {hardest && easiest && hardest.num !== easiest.num && (
@@ -216,7 +229,7 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
                     <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
                       <thead>
                         <tr style={{ background: '#f8fafc', position: 'sticky', top: 0 }}>
-                          {['N°', 'Type', 'Barème', 'Réussite moyenne', 'Copies à la note maximale', 'Sans réponse'].map(h => (
+                          {['N°', 'Type', 'Barème', 'Copies', 'Réussite moyenne', 'Note maximale', 'Sans réponse'].map(h => (
                             <th key={h} style={{ padding: '8px 10px', textAlign: 'left', fontSize:12.5, textTransform: 'uppercase', color: '#64748b', fontWeight: 600, borderBottom: '2px solid #e2e8f0', whiteSpace: 'nowrap' }}>{h}</th>
                           ))}
                         </tr>
@@ -227,6 +240,7 @@ export function StatsModal({ examId, examTitle, onClose }: { examId: number; exa
                             <td style={{ padding: '7px 10px', fontWeight: 700, fontSize:14.5 }}>{q.num}</td>
                             <td style={{ padding: '7px 10px', fontSize:14, color: '#64748b' }}>{q.type ? (TYPE_LABELS[q.type] ?? q.type) : '—'}</td>
                             <td style={{ padding: '7px 10px', fontSize:14, color: '#64748b', whiteSpace: 'nowrap' }}>{q.max} pt</td>
+                            <td style={{ padding: '7px 10px', fontSize:14, color: '#64748b' }}>{q.answered}</td>
                             <td style={{ padding: '7px 10px', minWidth: 170 }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
