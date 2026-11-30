@@ -23,6 +23,7 @@ import BiometricCallModal from '@/components/exam/BiometricCallModal'
 import { loadFaceApi, captureSingleDescriptor, warmupFaceApi } from '@/lib/faceCapture'
 import { errMsg } from '@/lib/errors'
 import { mediaHelp, screenHelp } from '@/lib/mediaHelp'
+import { isStaleEndCall } from '@/lib/callEnd'
 // Correctif montée en charge (29/08, audit) : import statique retiré —
 // 'qrcode' n'est utilisé que dans openPhoneCameraModal() ci-dessous
 // (fonctionnalité optionnelle, caméra secondaire par smartphone), pourtant
@@ -825,6 +826,8 @@ export default function ExamPage() {
   const privateRoomRef      = useRef<any>(null)
   const privateMicTrackRef  = useRef<any>(null)
   const privateCamTrackRef  = useRef<any>(null)
+  const privateCallEidRef   = useRef<string|null>(null)   // identifiant de l'appel en cours ou en sonnerie : une « fin d'appel » qui en concerne un AUTRE (30/11/2026) ne doit jamais couper celui-ci
+  const leavingCallRef      = useRef(false)                // quitter l'appel ne s'exécute qu'une fois (la déconnexion déclenchée par le départ le relançait : « fin d'appel » enregistrée en double)
   const privateTeacherVidRef= useRef<HTMLVideoElement|null>(null)
   const privateTeacherAudRef= useRef<HTMLAudioElement|null>(null)
   const lastMsgTsRef    = useRef<string|null>(null)
@@ -3072,8 +3075,13 @@ export default function ExamPage() {
     } else if(msg.type==='ban') {
       triggerBan()
     } else if(msg.type==='private_call') {
+      privateCallEidRef.current = msg.eid || null
       setShowPrivateCallModal(true)
     } else if(msg.type==='end_call') {
+      // 30/11/2026 (test CEI Examen sous Windows) : la fin d'un appel n'arrive à l'étudiant que par la relève du serveur (jusqu'à 30 s plus tard). Si le surveillant avait
+      // déjà rappelé entre-temps, cette ancienne « fin d'appel » coupait le NOUVEL appel (coupure 10 à 20 s après chaque rappel). Son identifiant est « end-<identifiant de l'appel> » :
+      // elle n'agit que sur l'appel qu'elle termine.
+      if(isStaleEndCall(msg.eid, privateCallEidRef.current)) return
       if(privateRoomRef.current) leavePrivateCall()
       setShowPrivateCallModal(false)
     } else if(msg.type==='identity_cleared') {
@@ -3091,6 +3099,7 @@ export default function ExamPage() {
   async function acceptPrivateCall() {
     setShowPrivateCallModal(false)
     const aId = attemptRef.current; if(!aId) return
+    if(privateRoomRef.current) await leavePrivateCall({silent:true})   // encore dans l'appel précédent (le surveillant a rappelé aussitôt) : on le quitte sans bruit avant de rejoindre le nouveau
     try {
       const tok = await api.get<{ws_url:string;token:string}>(`/api/exam_attempts/${aId}/private_token`)
       const LK = (window as any).LivekitClient
@@ -3113,7 +3122,7 @@ export default function ExamPage() {
       }
 
       pr.on(LK.RoomEvent.TrackSubscribed, (track:any) => { attachTrack(track) })
-      pr.on(LK.RoomEvent.Disconnected, () => { leavePrivateCall() })
+      pr.on(LK.RoomEvent.Disconnected, () => { if(privateRoomRef.current === pr) leavePrivateCall() })   // seulement pour LA salle en cours (l'ancienne, quittée, ne coupe pas la nouvelle)
 
       await pr.connect(tok.ws_url, tok.token)
 
@@ -3148,7 +3157,10 @@ export default function ExamPage() {
     }
   }
 
-  async function leavePrivateCall() {
+  async function leavePrivateCall(opts?:{silent?:boolean}) {
+    if(leavingCallRef.current) return
+    leavingCallRef.current = true
+    try {
     if(privateMicTrackRef.current) {
       try { await privateRoomRef.current?.localParticipant.unpublishTrack(privateMicTrackRef.current) } catch {}
       privateMicTrackRef.current.stop(); privateMicTrackRef.current = null
@@ -3162,9 +3174,10 @@ export default function ExamPage() {
       privateRoomRef.current = null
     }
     const aId = attemptRef.current
-    if(aId) postStudentMessage('[FIN_APPEL] Appel privé terminé.')
+    if(aId && !opts?.silent) postStudentMessage('[FIN_APPEL] Appel privé terminé.')
     setPrivateCallActive(false); setPrivateMicOn(false)
     if(privateTeacherVidRef.current) { try { (privateTeacherVidRef.current as any).srcObject = null } catch {} }
+    } finally { leavingCallRef.current = false }
   }
 
   async function togglePrivateMic() {
@@ -5317,7 +5330,7 @@ export default function ExamPage() {
           <div style={{background:'#3b82f6',padding:'6px 10px',display:'flex',alignItems:'center',gap:8}}>
             <i className="fas fa-phone" style={{color:'white',fontSize:12}}/>
             <span style={{color:'white',fontSize:13,fontWeight:700}}>Appel privé avec le surveillant</span>
-            <button onClick={leavePrivateCall} style={{marginLeft:'auto',background:'rgba(239,68,68,.85)',color:'white',border:'none',borderRadius:4,padding:'3px 8px',cursor:'pointer',fontSize:12,fontWeight:700}}>
+            <button onClick={()=>leavePrivateCall()} style={{marginLeft:'auto',background:'rgba(239,68,68,.85)',color:'white',border:'none',borderRadius:4,padding:'3px 8px',cursor:'pointer',fontSize:12,fontWeight:700}}>
               <i className="fas fa-phone-slash"/> Terminer
             </button>
           </div>
