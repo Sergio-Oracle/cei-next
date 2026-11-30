@@ -528,6 +528,7 @@ export default function ProctorMonitorPage() {
       }
       // Un message déjà affiché (même identifiant serveur) ne l'est jamais deux fois : ni doublon dans la
       // liste, ni nouveau bip/toast de « demande d'appel » à chaque interrogation.
+      newMsgs = newMsgs.filter((m: any) => m.type !== 'call_ended')   // « a terminé l'appel privé » n'est pas un message (30/11/2026) : jamais affiché ni compté
       if (newMsgs.length > 0) {
         if (!lastMsgTsRef.current || newMsgs[0].timestamp > lastMsgTsRef.current) lastMsgTsRef.current = newMsgs[0].timestamp
         newMsgs = newMsgs.filter((m: any) => {
@@ -539,8 +540,7 @@ export default function ProctorMonitorPage() {
       }
       if (newMsgs.length > 0) {
         setStudentMsgs(prev => [...newMsgs, ...prev].slice(0, 100))
-        // « A terminé l'appel » est une information, pas un message à lire : elle ne compte pas dans le badge.
-        setNewMsgCount(prev => prev + newMsgs.filter(m => m.type !== 'call_ended').length)
+        setNewMsgCount(prev => prev + newMsgs.length)
         // Une demande d'appel est plus urgente qu'un simple message — l'étudiant
         // attend activement, donc on le signale immédiatement plutôt que de
         // laisser découvrir la demande en ouvrant le panneau de messages.
