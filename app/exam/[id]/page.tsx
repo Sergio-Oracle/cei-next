@@ -745,6 +745,9 @@ export default function ExamPage() {
   const [exitCode, setExitCode] = useState<string|null>(null)
   const [exitCodeOpen, setExitCodeOpen] = useState(false)
   const exitCodeRef = useRef<string|null>(null)
+  const [exitCanQuit, setExitCanQuit] = useState(false)           // client 1.11.0+ : bouton « Quitter l'application » (plus de raccourci clavier ni de saisie)
+  const [exitQuitBusy, setExitQuitBusy] = useState(false)
+  const [exitQuitMsg, setExitQuitMsg] = useState('')
   const [exitPrefilled, setExitPrefilled] = useState(false)   // l'application a reçu le code : la fenêtre « Code de sortie » s'ouvre déjà remplie (client 1.10.0+)
   const [msgText,      setMsgText]      = useState('')
   const [msgSent,      setMsgSent]      = useState<{id:string;text:string;time:string;failed?:boolean;raw?:string}[]>([])
@@ -2978,13 +2981,22 @@ export default function ExamPage() {
       exitCodeRef.current = code; setExitCode(code); setExitCodeOpen(true)
       // Client 1.10.0+ : le code est confié à l'application, la fenêtre « Code de sortie » le contient déjà (l'étudiant n'a plus qu'à cliquer sur « Quitter »). Anciens clients : saisie à la main, comme avant.
       const cb = getCeiClient()
-      if (cb?.setExitCode) cb.setExitCode(code).then(r => setExitPrefilled(!!r?.ok)).catch(() => setExitPrefilled(false)); else setExitPrefilled(false)
+      if (cb?.setExitCode) cb.setExitCode(code).then(r => { setExitPrefilled(!!r?.ok); setExitCanQuit(!!r?.ok && !!cb.quitWithCode) }).catch(() => { setExitPrefilled(false); setExitCanQuit(false) }); else { setExitPrefilled(false); setExitCanQuit(false) }
+      setExitQuitMsg('')
       logActivity(aId,'client_exit_code_shown',"Code de sortie d'urgence affiché à l'étudiant").catch(()=>{})
     } else if (exitCodeRef.current) {
       exitCodeRef.current = null; setExitCode(null); setExitCodeOpen(false)          // utilisé, expiré ou remplacé : il disparaît de l'écran
       try { getCeiClient()?.setExitCode?.(null)?.catch(() => {}) } catch { /* application sans cette fonction */ }
-      setExitPrefilled(false)
+      setExitPrefilled(false); setExitCanQuit(false); setExitQuitMsg('')
     }
+  }
+  /** Bouton « Quitter l'application » : le serveur vérifie le code puis l'application se ferme ; en cas de refus (code expiré ou déjà utilisé) le motif est affiché. */
+  async function quitApplication() {
+    const cb = getCeiClient(); if (!cb?.quitWithCode || exitQuitBusy) return
+    setExitQuitBusy(true); setExitQuitMsg('')
+    try { const r = await cb.quitWithCode(exitCodeRef.current || undefined); if (r && !r.ok) setExitQuitMsg(r.message || 'Le code a été refusé : demandez-en un nouveau au surveillant.') }
+    catch { setExitQuitMsg("Impossible de quitter l'application pour le moment : réessayez ou demandez l'aide du surveillant.") }
+    finally { setExitQuitBusy(false) }
   }
   async function logActivity(aId:number,eventType:string,eventData:string) {
     if(sessionEndedRef.current) return
@@ -4499,7 +4511,7 @@ export default function ExamPage() {
             <i className="fas fa-exclamation-triangle" style={{marginRight:6}}/>{permError}
           </div>}
         </div>
-        <ExitCodePanel prefilled={exitPrefilled} code={exitCode} open={exitCodeOpen} onOpen={()=>setExitCodeOpen(true)} onClose={()=>setExitCodeOpen(false)}/>
+        <ExitCodePanel prefilled={exitPrefilled} canQuit={exitCanQuit} onQuit={quitApplication} quitMsg={exitQuitMsg} quitBusy={exitQuitBusy} code={exitCode} open={exitCodeOpen} onOpen={()=>setExitCodeOpen(true)} onClose={()=>setExitCodeOpen(false)}/>
       </div>
     )
   }
@@ -4680,7 +4692,7 @@ export default function ExamPage() {
         </div>
         <PhoneCameraModal show={showPhoneCamModal} busy={phoneCamBusy} connected={phoneCamModalConnected}
           code={phoneCamCode} url={phoneCamUrl} qr={phoneCamQr} onClose={closePhoneCameraModal}/>
-        <ExitCodePanel prefilled={exitPrefilled} code={exitCode} open={exitCodeOpen} onOpen={()=>setExitCodeOpen(true)} onClose={()=>setExitCodeOpen(false)}/>
+        <ExitCodePanel prefilled={exitPrefilled} canQuit={exitCanQuit} onQuit={quitApplication} quitMsg={exitQuitMsg} quitBusy={exitQuitBusy} code={exitCode} open={exitCodeOpen} onOpen={()=>setExitCodeOpen(true)} onClose={()=>setExitCodeOpen(false)}/>
       </div>
     )
   }
@@ -5262,7 +5274,7 @@ export default function ExamPage() {
         {/* Couplage caméra secondaire (smartphone, angle latéral) */}
         <PhoneCameraModal show={showPhoneCamModal} busy={phoneCamBusy} connected={phoneCamModalConnected}
           code={phoneCamCode} url={phoneCamUrl} qr={phoneCamQr} onClose={closePhoneCameraModal}/>
-        <ExitCodePanel prefilled={exitPrefilled} code={exitCode} open={exitCodeOpen} onOpen={()=>setExitCodeOpen(true)} onClose={()=>setExitCodeOpen(false)}/>
+        <ExitCodePanel prefilled={exitPrefilled} canQuit={exitCanQuit} onQuit={quitApplication} quitMsg={exitQuitMsg} quitBusy={exitQuitBusy} code={exitCode} open={exitCodeOpen} onOpen={()=>setExitCodeOpen(true)} onClose={()=>setExitCodeOpen(false)}/>
 
         {/* Modal appel privé entrant */}
         {showPrivateCallModal&&(
@@ -5862,12 +5874,12 @@ function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId}
 }
 
 /** Code de sortie d'urgence affiché à l'étudiant lui-même (émis par un surveillant : personne n'a à le lui transmettre). */
-function ExitCodePanel({code,open,onOpen,onClose,prefilled}:{code:string|null;open:boolean;onOpen:()=>void;onClose:()=>void;prefilled?:boolean}) {
+function ExitCodePanel({code,open,onOpen,onClose,prefilled,canQuit,onQuit,quitMsg,quitBusy}:{code:string|null;open:boolean;onOpen:()=>void;onClose:()=>void;prefilled?:boolean;canQuit?:boolean;onQuit?:()=>void;quitMsg?:string;quitBusy?:boolean}) {
   if (!code) return null
   const mac = typeof navigator!=='undefined' && /Mac/i.test(navigator.platform||'')
   if (!open) return (
     <button onClick={onOpen} style={{position:'fixed',left:16,bottom:16,zIndex:10001,padding:'10px 16px',background:'#f59e0b',color:'#1c1917',border:'none',borderRadius:10,fontWeight:700,fontSize:15,cursor:'pointer',boxShadow:'0 6px 18px rgba(0,0,0,.35)'}}>
-      <i className="fas fa-key" style={{marginRight:8}}/>Mon code de sortie
+      <i className={canQuit?'fas fa-sign-out-alt':'fas fa-key'} style={{marginRight:8}}/>{canQuit?"Quitter l'application":'Mon code de sortie'}
     </button>
   )
   return (
@@ -5877,14 +5889,26 @@ function ExitCodePanel({code,open,onOpen,onClose,prefilled}:{code:string|null;op
         <h2 style={{margin:'0 0 6px',fontSize:20,fontWeight:800,color:'#0f172a'}}>Votre code de sortie</h2>
         <p style={{margin:'0 0 14px',fontSize:14.5,color:'#475569',lineHeight:1.5}}>Un surveillant vous autorise à quitter l&apos;application CEI Examen.</p>
         <div style={{fontSize:38,fontWeight:800,letterSpacing:4,color:'#0f172a',background:'#f1f5f9',borderRadius:10,padding:'14px 8px',marginBottom:14,fontVariantNumeric:'tabular-nums'}}>{code}</div>
+        {canQuit ? (
+          <p style={{margin:'0 0 14px',fontSize:15,color:'#334155',lineHeight:1.55}}>Le code est déjà prêt : cliquez sur le bouton pour quitter l&apos;application CEI Examen.</p>
+        ) : (
         <ol style={{textAlign:'left',margin:'0 0 14px',paddingLeft:22,fontSize:14.5,color:'#334155',lineHeight:1.65}}>
           <li>Appuyez sur <strong>{mac?'⌘ ⇧ ⌥ Q':'Ctrl + Maj + Alt + Q'}</strong>.</li>
           {prefilled
             ? <li>Le code est <strong>déjà saisi</strong> dans la fenêtre qui s&apos;ouvre : cliquez sur <strong>« Quitter l&apos;application »</strong>.</li>
             : <li>Saisissez ce code dans la fenêtre qui s&apos;ouvre.</li>}
         </ol>
+        )}
         <p style={{margin:'0 0 16px',fontSize:13,color:'#64748b',lineHeight:1.5}}>Valable 15 minutes, utilisable une seule fois, <strong>uniquement par vous</strong>. Ne le communiquez à personne.</p>
-        <button onClick={onClose} style={{width:'100%',padding:12,background:'#0f172a',color:'white',border:'none',borderRadius:9,fontWeight:700,fontSize:15.5,cursor:'pointer'}}>J&apos;ai compris</button>
+        {canQuit && (
+          <>
+            <button onClick={onQuit} disabled={quitBusy} style={{width:'100%',padding:13,marginBottom:10,background:'#dc2626',color:'white',border:'none',borderRadius:9,fontWeight:800,fontSize:16.5,cursor:quitBusy?'wait':'pointer',opacity:quitBusy?.7:1}}>
+              <i className="fas fa-sign-out-alt" style={{marginRight:8}}/>{quitBusy?'Vérification…':"Quitter l'application"}
+            </button>
+            {quitMsg && <p role="alert" style={{margin:'0 0 10px',fontSize:13.5,color:'#b91c1c',lineHeight:1.45}}>{quitMsg}</p>}
+          </>
+        )}
+        <button onClick={onClose} style={{width:'100%',padding:12,background:canQuit?'#e2e8f0':'#0f172a',color:canQuit?'#0f172a':'white',border:'none',borderRadius:9,fontWeight:700,fontSize:15.5,cursor:'pointer'}}>{canQuit?'Plus tard':"J'ai compris"}</button>
       </div>
     </div>
   )

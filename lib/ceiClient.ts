@@ -26,6 +26,8 @@ interface CeiBridge {
   ports?(): Promise<{ displays: number; displayNames: string[]; usb: { id: string; label: string }[] } | null>
   /** Version 1.10.0+ : confie à l'application le code de sortie reçu du surveillant (null = l'effacer) ; la fenêtre « Code de sortie » s'ouvre alors déjà remplie. */
   setExitCode?(code: string | null): Promise<{ ok: boolean }>
+  /** Version 1.11.0+ : ferme l'application avec ce code (le serveur le vérifie : usage unique, 15 min) ; en cas de refus : { ok: false, message }. */
+  quitWithCode?(code?: string): Promise<{ ok: boolean; message?: string }>
   updateNow?(): Promise<{ skipped?: string; installing?: boolean; error?: string }>
   updateInfo?(): Promise<{ version: string; updating: boolean } | null>
 }
