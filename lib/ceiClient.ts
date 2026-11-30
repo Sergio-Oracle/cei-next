@@ -24,6 +24,8 @@ interface CeiBridge {
   /** Version 1.3.0+ : lance tout de suite la mise à jour automatique (jamais pendant un examen). */
   /** Version 1.4.0+ : écrans branchés et disques USB (contrôle des ports avant l'examen). */
   ports?(): Promise<{ displays: number; displayNames: string[]; usb: { id: string; label: string }[] } | null>
+  /** Version 1.10.0+ : confie à l'application le code de sortie reçu du surveillant (null = l'effacer) ; la fenêtre « Code de sortie » s'ouvre alors déjà remplie. */
+  setExitCode?(code: string | null): Promise<{ ok: boolean }>
   updateNow?(): Promise<{ skipped?: string; installing?: boolean; error?: string }>
   updateInfo?(): Promise<{ version: string; updating: boolean } | null>
 }
