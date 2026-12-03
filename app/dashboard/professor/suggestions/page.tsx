@@ -13,6 +13,7 @@ import RagSourcesList from '@/components/shared/RagSourcesList'
 import RagGroundingBanner, { Grounding } from '@/components/shared/RagGroundingBanner'
 import { errMsg } from '@/lib/errors'
 import { MathText } from '@/components/shared/MathText'
+import { fitTitle } from '@/lib/format'
 
 /* ── Types ─────────────────────────────────────────────────────── */
 interface EC {
@@ -454,7 +455,7 @@ export default function ProfessorSuggestionsPage() {
         .map(l => l.replace(/^#+\s*/, '').replace(/^[\s═─━=\-_*]+$/, '').trim())
         .find(l => l.length > 2) || previewTitle
       const res = await api.post<{ success: boolean; subject: CreatedSubject }>('/api/subjects/create-from-suggestion', {
-        title:           titleLine.substring(0, 100),
+        title:           fitTitle(titleLine),
         content:         previewContent,
         rubric_override: previewRubric,
         ec_id:           ecId ? Number(ecId) : null,
@@ -610,7 +611,7 @@ export default function ProfessorSuggestionsPage() {
           .map(l => l.replace(/^#+\s*/, '').replace(/^[\s═─━=\-_*]+$/, '').trim())
           .find(l => l.length > 2) || previewTitle
         const res = await api.post<{ success: boolean; question: any; duplicates?: { id: number; title: string; similarity: number }[] }>('/api/question_bank', {
-          title: titleLine.substring(0, 80),
+          title: fitTitle(titleLine),
           content: previewContent,
           rubric:  previewRubric,
           question_type: bankSaveType,

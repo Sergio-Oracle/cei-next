@@ -12,6 +12,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect'
 import { errMsg } from '@/lib/errors'
 import { MathText } from '@/components/shared/MathText'
 import MathPreview from '@/components/shared/MathPreview'
+import { fitTitle } from '@/lib/format'
 
 /* ── Types ────────────────────────────────────────────────────── */
 interface ECItem {
@@ -239,7 +240,7 @@ export default function AdminCreateSubjectPage() {
       const contentLines = editContent.split('\n')
       const titleLine = contentLines.map(l=>l.replace(/^#+\s*/,'').replace(/^[\s═─━=\-_*]+$/,'').trim()).find(l=>l.length>2) || created?.title || 'Question'
       const res = await saveQuestion({
-        title: titleLine.substring(0, 80),
+        title: fitTitle(titleLine),
         content: editContent,
         rubric:  editRubric,
         question_type: bankSaveType,
