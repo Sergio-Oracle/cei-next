@@ -54,11 +54,16 @@ with sync_playwright() as pw:
     chk('lettres grecques', 'π' in ta.input_value())
     pg.get_by_role('button', name='Fonctions').click(); pg.get_by_role('button', name='sinus', exact=True).click()
     chk('groupe « Fonctions » : insertion de sin(', 'sin(' in ta.input_value(), ta.input_value())
-    tot = 0; titles = []
-    for g in ('Calcul', 'Relations', 'Lettres', 'Fonctions'):
+    tot = 0; dup = []
+    for g in ('Calcul', 'Relations', 'Lettres', 'Géométrie', 'Probabilités', 'Logique et info', 'Fonctions'):
         pg.get_by_role('button', name=g, exact=True).click()
-        t = pg.evaluate('()=>[...document.querySelectorAll("[role=dialog] button[title]")].map(b=>b.title).filter(t=>t!=="Fermer (le contenu est conservé)")'); tot += len(t); titles += t
-    chk('les quatre groupes proposent plus de 200 symboles, tous avec un nom distinct', tot > 200 and len(set(titles)) == len(titles), (tot, len(set(titles))))
+        t = pg.evaluate('()=>[...document.querySelectorAll("[role=dialog] button[title]")].map(b=>b.title).filter(t=>t!=="Fermer (le contenu est conservé)")'); tot += len(t)
+        dup += [x for x in set(t) if t.count(x) > 1]
+    chk('les sept groupes proposent plus de 450 symboles, chacun avec un nom distinct dans son groupe', tot > 450 and not dup, (tot, dup))
+    pg.get_by_role('button', name='Probabilités', exact=True).click(); pg.get_by_role('button', name='probabilité de A sachant B', exact=True).click()
+    chk('groupe « Probabilités » : insertion d\'une expression complète', 'P(A|B)' in ta.input_value(), ta.input_value())
+    pg.get_by_role('button', name='Calcul', exact=True).click(); pg.get_by_role('button', name='vecteur (après la lettre)', exact=True).click()
+    chk('un accent combinant (vecteur) s\'insère après la lettre', '\u20d7' in ta.input_value())
     pg.wait_for_timeout(700)
     s = saved(); chk('sauvegarde LOCALE sous la clé de la tentative', s and s['text'] == ta.input_value() and s['ts'] > 0, s)
 
