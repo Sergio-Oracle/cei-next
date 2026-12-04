@@ -46,12 +46,19 @@ with sync_playwright() as pw:
     print('== Texte et symboles ==')
     ta = pg.locator('textarea'); ta.click(); pg.keyboard.type('f(x) = ab')
     pg.keyboard.press('Home'); [pg.keyboard.press('ArrowRight') for _ in range(7)]            # curseur entre « f(x) = » et « ab »
-    pg.get_by_role('button', name='racine').click()
+    pg.get_by_role('button', name='racine', exact=True).click()
     chk('un symbole s\'insère à la position du curseur', ta.input_value() == 'f(x) = √ab', ta.input_value())
-    pg.get_by_role('button', name='Relations').click(); pg.get_by_role('button', name='implique').click()
+    pg.get_by_role('button', name='Relations').click(); pg.get_by_role('button', name='implique', exact=True).click()
     chk('l\'autre groupe de symboles fonctionne', '⇒' in ta.input_value(), ta.input_value())
     pg.get_by_role('button', name='Lettres').click(); pg.get_by_role('button', name='pi', exact=True).click()
     chk('lettres grecques', 'π' in ta.input_value())
+    pg.get_by_role('button', name='Fonctions').click(); pg.get_by_role('button', name='sinus', exact=True).click()
+    chk('groupe « Fonctions » : insertion de sin(', 'sin(' in ta.input_value(), ta.input_value())
+    tot = 0; titles = []
+    for g in ('Calcul', 'Relations', 'Lettres', 'Fonctions'):
+        pg.get_by_role('button', name=g, exact=True).click()
+        t = pg.evaluate('()=>[...document.querySelectorAll("[role=dialog] button[title]")].map(b=>b.title).filter(t=>t!=="Fermer (le contenu est conservé)")'); tot += len(t); titles += t
+    chk('les quatre groupes proposent plus de 200 symboles, tous avec un nom distinct', tot > 200 and len(set(titles)) == len(titles), (tot, len(set(titles))))
     pg.wait_for_timeout(700)
     s = saved(); chk('sauvegarde LOCALE sous la clé de la tentative', s and s['text'] == ta.input_value() and s['ts'] > 0, s)
 

@@ -54,9 +54,30 @@ function purgeOld() {
 }
 
 const SYMBOLS: { group: string; items: [string, string][] }[] = [
-  { group: 'Calcul', items: [['√', 'racine'], ['∑', 'somme'], ['∏', 'produit'], ['∫', 'intégrale'], ['∂', 'dérivée partielle'], ['∞', 'infini'], ['±', 'plus ou moins'], ['×', 'fois'], ['÷', 'divisé'], ['·', 'point'], ['^', 'puissance'], ['_', 'indice'], ['²', 'carré'], ['³', 'cube'], ['ⁿ', 'puissance n'], ['ₙ', 'indice n'], ['⁻¹', 'inverse'], ['′', 'prime'], ['|x|', 'valeur absolue'], ['( )/( )', 'fraction']] },
-  { group: 'Relations', items: [['≤', 'inférieur ou égal'], ['≥', 'supérieur ou égal'], ['≠', 'différent'], ['≈', 'environ'], ['≡', 'équivalent'], ['→', 'tend vers'], ['⇒', 'implique'], ['⇔', 'équivaut'], ['∈', 'appartient'], ['∉', 'n’appartient pas'], ['⊂', 'inclus'], ['∪', 'union'], ['∩', 'intersection'], ['∅', 'ensemble vide'], ['∀', 'pour tout'], ['∃', 'il existe'], ['∴', 'donc'], ['∵', 'car']] },
-  { group: 'Lettres', items: [['π', 'pi'], ['α', 'alpha'], ['β', 'bêta'], ['γ', 'gamma'], ['δ', 'delta'], ['Δ', 'Delta'], ['ε', 'epsilon'], ['θ', 'thêta'], ['λ', 'lambda'], ['μ', 'mu'], ['σ', 'sigma'], ['Σ', 'Sigma'], ['φ', 'phi'], ['ω', 'oméga'], ['Ω', 'Oméga'], ['ℝ', 'réels'], ['ℕ', 'entiers'], ['ℤ', 'relatifs'], ['ℚ', 'rationnels'], ['ℂ', 'complexes']] },
+  { group: 'Calcul', items: [
+    ['√', 'racine'], ['∛', 'racine cubique'], ['∜', 'racine quatrième'], ['∑', 'somme'], ['∏', 'produit'], ['∫', 'intégrale'], ['∬', 'intégrale double'], ['∭', 'intégrale triple'], ['∮', 'intégrale curviligne'],
+    ['∂', 'dérivée partielle'], ['∇', 'nabla'], ['∞', 'infini'], ['±', 'plus ou moins'], ['∓', 'moins ou plus'], ['×', 'fois'], ['÷', 'divisé'], ['·', 'point'], ['∘', 'composée'],
+    ['^', 'puissance'], ['_', 'indice'], ['²', 'carré'], ['³', 'cube'], ['ⁿ', 'puissance n'], ['ₙ', 'indice n'], ['⁻¹', 'inverse'], ['′', 'prime'], ['″', 'seconde'], ['|x|', 'valeur absolue'], ['‖x‖', 'norme'],
+    ['⌊x⌋', 'partie entière'], ['⌈x⌉', 'plafond'], ['( )/( )', 'fraction'], ['½', 'un demi'], ['⅓', 'un tiers'], ['¼', 'un quart'], ['¾', 'trois quarts'], ['%', 'pourcent'], ['‰', 'pour mille'], ['°', 'degré'], ['!', 'factorielle'],
+    ['⁰', 'exposant 0'], ['¹', 'exposant 1'], ['⁴', 'exposant 4'], ['⁵', 'exposant 5'], ['⁶', 'exposant 6'], ['⁷', 'exposant 7'], ['⁸', 'exposant 8'], ['⁹', 'exposant 9'], ['⁺', 'exposant plus'], ['⁻', 'exposant moins'],
+    ['₀', 'indice 0'], ['₁', 'indice 1'], ['₂', 'indice 2'], ['₃', 'indice 3'], ['₄', 'indice 4'], ['₅', 'indice 5'], ['₆', 'indice 6'], ['₇', 'indice 7'], ['₈', 'indice 8'], ['₉', 'indice 9'], ['₊', 'indice plus'], ['₋', 'indice moins'],
+    ['(', 'parenthèse ouvrante'], [')', 'parenthèse fermante'], ['[', 'crochet ouvrant'], [']', 'crochet fermant'], ['{', 'accolade ouvrante'], ['}', 'accolade fermante'], ['⟨', 'chevron ouvrant'], ['⟩', 'chevron fermant']] },
+  { group: 'Relations', items: [
+    ['≤', 'inférieur ou égal'], ['≥', 'supérieur ou égal'], ['≠', 'différent'], ['≈', 'environ'], ['≃', 'asymptotiquement égal'], ['≅', 'congru ou isomorphe'], ['≡', 'équivalent'], ['∼', 'équivalent à (tilde)'], ['∝', 'proportionnel'], ['≪', 'très inférieur'], ['≫', 'très supérieur'], ['≺', 'précède'], ['≻', 'succède'],
+    ['→', 'tend vers'], ['←', 'flèche gauche'], ['↔', 'flèche double sens'], ['↦', 'associe'], ['⇒', 'implique'], ['⇐', 'implication réciproque'], ['⇔', 'équivaut'], ['⟹', 'implique (long)'], ['⟺', 'équivaut (long)'], ['↑', 'flèche haut'], ['↓', 'flèche bas'],
+    ['∈', 'appartient'], ['∉', 'n’appartient pas'], ['∋', 'contient comme élément'], ['⊂', 'inclus'], ['⊆', 'inclus ou égal'], ['⊃', 'contient'], ['⊇', 'contient ou égal'], ['⊄', 'non inclus'], ['∪', 'union'], ['∩', 'intersection'], ['∖', 'privé de'], ['∅', 'ensemble vide'], ['△', 'différence symétrique'],
+    ['∀', 'pour tout'], ['∃', 'il existe'], ['∄', 'il n’existe pas'], ['∧', 'et'], ['∨', 'ou'], ['¬', 'non'], ['⊕', 'ou exclusif'], ['⊗', 'produit tensoriel'], ['⊢', 'démontre'], ['⊨', 'satisfait'],
+    ['∴', 'donc'], ['∵', 'car'], ['∣', 'divise'], ['∤', 'ne divise pas'], ['⊥', 'perpendiculaire'], ['∥', 'parallèle'], ['∠', 'angle'], ['∎', 'fin de démonstration'], ['□', 'carré vide'], ['…', 'points de suspension'], ['⋯', 'points centrés'], ['⋮', 'points verticaux'], ['⋱', 'points diagonaux']] },
+  { group: 'Lettres', items: [
+    ['π', 'pi'], ['α', 'alpha'], ['β', 'bêta'], ['γ', 'gamma'], ['δ', 'delta'], ['ε', 'epsilon'], ['ζ', 'zêta'], ['η', 'êta'], ['θ', 'thêta'], ['ι', 'iota'], ['κ', 'kappa'], ['λ', 'lambda'], ['μ', 'mu'], ['ν', 'nu'], ['ξ', 'xi'], ['ο', 'omicron'],
+    ['ρ', 'rho'], ['σ', 'sigma'], ['ς', 'sigma final'], ['τ', 'tau'], ['υ', 'upsilon'], ['φ', 'phi'], ['ϕ', 'phi (variante)'], ['χ', 'khi'], ['ψ', 'psi'], ['ω', 'oméga'], ['ϑ', 'thêta (variante)'], ['ϵ', 'epsilon (variante)'],
+    ['Γ', 'Gamma'], ['Δ', 'Delta'], ['Θ', 'Thêta'], ['Λ', 'Lambda'], ['Ξ', 'Xi'], ['Π', 'Pi'], ['Σ', 'Sigma'], ['Φ', 'Phi'], ['Ψ', 'Psi'], ['Ω', 'Oméga'],
+    ['ℝ', 'réels'], ['ℕ', 'entiers'], ['ℤ', 'relatifs'], ['ℚ', 'rationnels'], ['ℂ', 'complexes'], ['ℙ', 'premiers ou probabilité'], ['ℍ', 'quaternions'], ['ℝ⁺', 'réels positifs'], ['ℝ*', 'réels non nuls'], ['ℕ*', 'entiers non nuls'], ['ℤ*', 'relatifs non nuls'], ['ℚ*', 'rationnels non nuls'], ['ℂ*', 'complexes non nuls'],
+    ['ℓ', 'l cursif'], ['ℏ', 'h barre'], ['ℵ', 'aleph'], ['ℜ', 'partie réelle'], ['ℑ', 'partie imaginaire'], ['℘', 'p de Weierstrass'], ['ℯ', 'e cursif']] },
+  { group: 'Fonctions', items: [
+    ['sin(', 'sinus'], ['cos(', 'cosinus'], ['tan(', 'tangente'], ['cot(', 'cotangente'], ['arcsin(', 'arc sinus'], ['arccos(', 'arc cosinus'], ['arctan(', 'arc tangente'], ['sh(', 'sinus hyperbolique'], ['ch(', 'cosinus hyperbolique'], ['th(', 'tangente hyperbolique'],
+    ['ln(', 'logarithme népérien'], ['log(', 'logarithme décimal'], ['exp(', 'exponentielle'], ['e^(', 'e puissance'], ['lim ', 'limite'], ['max(', 'maximum'], ['min(', 'minimum'], ['sup ', 'borne supérieure'], ['inf ', 'borne inférieure'],
+    ['det(', 'déterminant'], ['tr(', 'trace'], ['rg(', 'rang'], ['dim ', 'dimension'], ['ker ', 'noyau'], ['Im ', 'image'], ['Card ', 'cardinal'], ['pgcd(', 'pgcd'], ['ppcm(', 'ppcm'], ['mod ', 'modulo'], ['P(', 'probabilité'], ['E(', 'espérance'], ['V(', 'variance'], ['Cov(', 'covariance'], ['f′(x)', 'dérivée'], ['d/dx', 'dérivée en x'], ['∂/∂x', 'dérivée partielle en x']] },
 ]
 
 const COLORS: [string, string][] = [['#0f172a', 'Noir'], ['#1d4ed8', 'Bleu'], ['#dc2626', 'Rouge'], ['#15803d', 'Vert']]
@@ -224,10 +245,10 @@ export default function Scratchpad({ attemptId, onClose }: Props) {
                 <button key={g.group} onClick={() => setSymGroup(i)} style={{ ...TOOL, padding: '4px 10px', fontSize: 13.5, background: symGroup === i ? '#eff6ff' : 'white', color: symGroup === i ? '#1d4ed8' : '#475569', borderColor: symGroup === i ? '#93c5fd' : '#cbd5e1' }}>{g.group}</button>
               ))}
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 76, overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 128, overflowY: 'auto' }}>
               {SYMBOLS[symGroup].items.map(([s, t]) => (
                 <button key={s} title={t} aria-label={t} onMouseDown={e => e.preventDefault()} onClick={() => insertSym(s === '( )/( )' ? '( ) / ( )' : s)}
-                  style={{ ...TOOL, minWidth: 34, padding: '4px 7px', fontSize: 16, color: '#0f172a', background: '#f8fafc' }}>{s}</button>
+                  style={{ ...TOOL, minWidth: 34, padding: '4px 7px', fontSize: s.length > 2 ? 14 : 16, color: '#0f172a', background: '#f8fafc' }}>{s}</button>
               ))}
             </div>
           </div>
