@@ -172,6 +172,7 @@ export default function ExamSettingsModal({ examId, onClose, onSaved }: {
               {row('enable_right_click', 'Autoriser Clic Droit')}
               {row('enable_file_download', 'Autoriser le téléchargement des fichiers du sujet')}
               {row('enable_calculator', 'Activer la calculatrice intégrée')}
+              {row('enable_scratchpad', 'Activer le brouillon intégré (texte + dessin, privé, non noté)')}
             </>)}
 
             {card('Correction', 'fa-robot', <>

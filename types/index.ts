@@ -133,6 +133,7 @@ export interface OnlineExam {
   correction_triggered_at?: string | null
   results_published?: boolean
   enable_calculator?: boolean
+  enable_scratchpad?: boolean
   proctoring_enabled?: boolean
   camera_required?: boolean
   status: ExamStatus

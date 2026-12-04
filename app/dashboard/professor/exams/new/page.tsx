@@ -33,7 +33,7 @@ export default function NewExamPage() {
     enable_file_download: false,
     auto_correct:       false,
     scheduled_correction_at: '',
-    enable_calculator:  false,
+    enable_calculator:  false, enable_scratchpad: false,
     allow_secondary_camera: false,
     require_biometric: false,
     run_environment_scan: false,
@@ -101,6 +101,7 @@ export default function NewExamPage() {
         auto_correct:      form.auto_correct,
         scheduled_correction_at: form.scheduled_correction_at ? localInputToIso(form.scheduled_correction_at) : null,
         enable_calculator: form.enable_calculator,
+        enable_scratchpad: form.enable_scratchpad,
         allow_secondary_camera: form.allow_secondary_camera,
         require_biometric: form.require_biometric,
         run_environment_scan: form.run_environment_scan,
@@ -283,6 +284,10 @@ export default function NewExamPage() {
                 <span><i className="fas fa-calculator" style={{ marginRight: 4 }} />Activer la calculatrice intégrée</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize:15.5, color: '#475569' }}>
+                <input type="checkbox" checked={form.enable_scratchpad} onChange={e => set('enable_scratchpad', e.target.checked)} style={{ width: 'auto' }} />
+                <span><i className="fas fa-pen-to-square" style={{ marginRight: 4 }} />Activer le brouillon intégré (texte + dessin, privé, non noté)</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize:15.5, color: '#475569' }}>
                 <input type="checkbox" checked={form.allow_secondary_camera} onChange={e => set('allow_secondary_camera', e.target.checked)} style={{ width: 'auto' }} />
                 <span><i className="fas fa-mobile-screen" style={{ marginRight: 4 }} />Autoriser une caméra secondaire (smartphone)</span>
               </label>
@@ -310,6 +315,11 @@ export default function NewExamPage() {
                 </>
               )}
             </div>
+            {form.enable_scratchpad && (
+              <p style={{ margin: '-8px 0 16px', fontSize:14, color: '#64748b' }}>
+                <i className="fas fa-info-circle" style={{ marginRight: 4 }} />Les étudiants disposeront d&apos;un brouillon (zone de texte avec symboles mathématiques et dessin libre) sur la page d&apos;examen, à la place de la feuille papier. Il reste sur leur appareil : il n&apos;est ni envoyé, ni noté, ni visible de vous, et il est effacé à la remise.
+              </p>
+            )}
             {form.enable_calculator && (
               <p style={{ margin: '-8px 0 16px', fontSize:14, color: '#64748b' }}>
                 <i className="fas fa-info-circle" style={{ marginRight: 4 }} />Les étudiants pourront utiliser une calculatrice scientifique directement sur la page d&apos;examen — utile pour éviter le recours à une calculatrice physique ou un téléphone pendant la composition.

@@ -18,6 +18,7 @@ import { initProctoringVision, isProctoringVisionReady, analyzeFace, analyzeObje
 import { initYoloDetector, isYoloReady, detectSuspectObjects, type YoloMatch } from '@/lib/yolo-detector'
 import { visionPlan, type VisionPlan } from '@/lib/visionTier'
 import Calculator from '@/components/exam/Calculator'
+import Scratchpad, { clearScratchpad } from '@/components/exam/Scratchpad'
 import SubjectEditor from '@/components/exam/SubjectEditor'
 import BiometricCallModal from '@/components/exam/BiometricCallModal'
 import { loadFaceApi, captureSingleDescriptor, warmupFaceApi } from '@/lib/faceCapture'
@@ -35,7 +36,7 @@ interface ExamData {
   id: number; title: string; instructions?: string; duration_minutes: number
   start_time: string; end_time: string; subject_title?: string
   max_tab_switches?: number; enable_copy_paste?: boolean; enable_right_click?: boolean; enable_file_download?: boolean
-  camera_required?: boolean; ban_on_devtools?: boolean; auto_correct?: boolean; enable_calculator?: boolean
+  camera_required?: boolean; ban_on_devtools?: boolean; auto_correct?: boolean; enable_calculator?: boolean; enable_scratchpad?: boolean
   allow_secondary_camera?: boolean; run_environment_scan?: boolean; require_client?: boolean
   client_allowed_sites?: string[]; client_allowed_apps?: string[]; client_block_vm?: boolean
   questions_per_page?: number; randomize_questions?: boolean; time_per_question_seconds?: number | null
@@ -715,6 +716,7 @@ export default function ExamPage() {
      bouton "Soumettre" ouvre d'abord cet écran de relecture. */
   const [showReview, setShowReview] = useState(false)
   const [showCalculator, setShowCalculator] = useState(false)
+  const [showScratchpad, setShowScratchpad] = useState(false)
   // Deuxième caméra via smartphone (angle latéral, opt-in par examen) —
   // couplage par QR code, voir openPhoneCameraModal ci-dessous.
   const [showPhoneCamModal, setShowPhoneCamModal] = useState(false)
@@ -4022,7 +4024,7 @@ export default function ExamPage() {
     const first = await trySubmit()
     if (first === 'banned') { setSubmitState('idle'); triggerBan(); return }
     if (first === 'ok' || first === 'final') {
-      try{ localStorage.removeItem(`cei_exam_draft_${aId}`) }catch{}
+      try{ localStorage.removeItem(`cei_exam_draft_${aId}`) }catch{}; clearScratchpad(aId)
       if(!auto) success(first === 'ok' ? 'Copie soumise avec succès !' : 'Votre copie était déjà enregistrée.')
       setSubmittedAt(new Date()); setSubmitState('idle'); setPhase('submitted')
     } else {
@@ -4038,7 +4040,7 @@ export default function ExamPage() {
         const r = await trySubmit()
         if (r === 'banned') { setSubmitState('idle'); triggerBan(); return }
         if (r === 'ok' || r === 'final') {
-          try{ localStorage.removeItem(`cei_exam_draft_${aId}`) }catch{}
+          try{ localStorage.removeItem(`cei_exam_draft_${aId}`) }catch{}; clearScratchpad(aId)
           setSubmittedAt(new Date()); setSubmitState('idle'); setPhase('submitted')
           return
         }
@@ -5043,6 +5045,12 @@ export default function ExamPage() {
             </div>
             <div style={{display:'flex',alignItems:'center',gap:12}}>
               {lastSaved&&<span style={{fontSize:13,color:'#10b981'}}><i className="fas fa-cloud-arrow-up" style={{marginRight:4}}/>Sauvegardé {lastSaved.toLocaleTimeString('fr-FR')}</span>}
+              {exam.enable_scratchpad&&(
+                <button onClick={()=>setShowScratchpad(s=>!s)} title="Brouillon (privé, non envoyé, non noté)"
+                  style={{padding:'9px 14px',background:showScratchpad?'#1e293b':'#f1f5f9',color:showScratchpad?'white':'#334155',border:'none',borderRadius:8,fontWeight:600,fontSize:15.5,cursor:'pointer',display:'flex',alignItems:'center',gap:7}}>
+                  <i className="fas fa-pen-to-square"/> Brouillon
+                </button>
+              )}
               {exam.enable_calculator&&(
                 <button onClick={()=>setShowCalculator(s=>!s)} title="Calculatrice"
                   style={{padding:'9px 14px',background:showCalculator?'#1e293b':'#f1f5f9',color:showCalculator?'white':'#334155',border:'none',borderRadius:8,fontWeight:600,fontSize:15.5,cursor:'pointer',display:'flex',alignItems:'center',gap:7}}>
@@ -5238,6 +5246,7 @@ export default function ExamPage() {
 
         {/* Calculatrice intégrée (Retour DFIP — évite la calculatrice physique/téléphone) */}
         {exam.enable_calculator&&showCalculator&&<Calculator onClose={()=>setShowCalculator(false)}/>}
+        {exam.enable_scratchpad&&showScratchpad&&<Scratchpad attemptId={attempt?.id??null} onClose={()=>setShowScratchpad(false)}/>}
 
         {stuckForbidden.length>0 && !FORBIDDEN_BLOCKS_EXAM && (
           <div role="status" style={{position:'fixed',top:0,left:0,right:0,zIndex:9300,background:'#b45309',color:'#fff',padding:'8px 16px',fontSize:14.5,display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
