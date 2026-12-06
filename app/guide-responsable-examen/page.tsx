@@ -135,7 +135,7 @@ export default function GuideResponsableExamen() {
         <div className="section" id="limites">
           <div className="section-header"><div className="section-icon"><i className="fas fa-circle-info" /></div><h2>5. Une seule limite : les administrateurs</h2></div>
           <div className="section-body">
-            <p style={{color:'#475569'}}>Vous gérez les <strong>comptes utilisateurs</strong> (création, modification, suppression, import de comptes, mot de passe, activation) de tous les rôles, <strong>sauf les comptes administrateurs</strong> : vous ne pouvez ni en créer, ni en modifier, ni en supprimer, ni donner le rôle d&apos;administrateur à un compte. Seul l&apos;administrateur de la plateforme le fait.</p>
+            <p style={{color:'#475569'}}>Vous gérez les <strong>comptes utilisateurs</strong> (création, modification, suppression, import de comptes, mot de passe, activation) de tous les rôles, <strong>sauf les comptes administrateurs</strong> : vous ne pouvez ni en créer, ni en modifier, ni en supprimer, ni donner le rôle d&apos;administrateur à un compte. Seul l&apos;administrateur de la plateforme le fait. La <strong>configuration de la plateforme</strong> (Moodle, moteur RAG, clés d&apos;accès externes) lui est aussi réservée.</p>
           </div>
         </div>
       </div>

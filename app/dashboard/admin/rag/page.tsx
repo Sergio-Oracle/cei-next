@@ -739,8 +739,8 @@ function AdminRagPageInner() {
 /* Hors production tant que le serveur n'a pas ces fonctions (lib/features.ts) : retour au tableau de bord. */
 export default function AdminRagPage() {
   const { user } = useAuth()
-  // Réglage ouvert à l'administrateur et au responsable d'examen (depuis le 06/12/2026).
-  const open = MOODLE_UI && RAG_UI && (user?.role === 'admin' || user?.role === 'responsable_examen')
+  // Réglage réservé à l'administrateur : le responsable d'examen est renvoyé au tableau de bord.
+  const open = MOODLE_UI && RAG_UI && user?.role === 'admin'
   useEffect(() => { if (user && !open) window.location.replace('/dashboard/admin') }, [open, user])
   return open ? <AdminRagPageInner /> : null
 }
