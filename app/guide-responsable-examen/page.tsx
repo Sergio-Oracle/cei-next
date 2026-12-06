@@ -92,7 +92,7 @@ export default function GuideResponsableExamen() {
           <div className="section-body">
             <p style={{color:'#475569',marginBottom:16}}>Après connexion, vous arrivez sur votre tableau de bord. Le menu de gauche reprend l&apos;espace administrateur, plus une rubrique <strong>« À la place d&apos;un enseignant »</strong> :</p>
             <div className="feature-grid">
-              <div className="feature-item"><i className="fas fa-layer-group" /><h5>Gestion</h5><p>Maquette (formations, UE, EC), Affectations EC, Groupes Surveillants, Inscriptions UE. « Utilisateurs » : consultation seulement.</p></div>
+              <div className="feature-item"><i className="fas fa-layer-group" /><h5>Gestion</h5><p>Maquette (formations, UE, EC), <strong>Affectations EC</strong> (affecter ou retirer les enseignants d&apos;un EC), Groupes Surveillants, <strong>Inscriptions UE</strong> (inscrire ou désinscrire les étudiants d&apos;une UE). « Utilisateurs » : gestion des comptes, sauf ceux des administrateurs.</p></div>
               <div className="feature-item"><i className="fas fa-file-alt" /><h5>Sujets &amp; Examens</h5><p>Générer Suggestions, Créer Sujet, Sujets, Examens en Ligne, Historique, Calendrier.</p></div>
               <div className="feature-item"><i className="fas fa-check-double" /><h5>Évaluations</h5><p>Copies Corrigées, Relevés de Notes, Réclamations, Corriger Examens en Ligne.</p></div>
               <div className="feature-item"><i className="fas fa-database" /><h5>Ressources</h5><p>Banque de questions, Analytique, Sécurité, Restitution, Résultats, Notifications.</p></div>
