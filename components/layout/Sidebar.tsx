@@ -47,12 +47,11 @@ const adminNav: NavEntry[] = [
   { label: 'Sécurité',            href: '/dashboard/admin/security',       icon: 'fa-shield-alt' },
 ]
 
-// Responsable d'examen : tout l'espace administrateur ; la page Utilisateurs reste en lecture seule
-// (le serveur refuse toute création, modification ou suppression de compte).
-// Moodle et Moteur RAG (réglages de connexion) restent réservés à l'administrateur.
-const ADMIN_ONLY_HREFS = ['/dashboard/admin/moodle', '/dashboard/admin/rag']
+// Responsable d'examen : tout l'espace administrateur, y compris Utilisateurs, Moodle et Moteur RAG (depuis le 06/12/2026).
+// Une seule limite, appliquée par le serveur : il ne touche jamais à un compte administrateur
+// (ni l'enrôler, ni le modifier, ni le supprimer).
 const managerNav: NavEntry[] = [
-  ...adminNav.filter(e => !('href' in e) || !ADMIN_ONLY_HREFS.includes(e.href)),
+  ...adminNav,
   // Le responsable d'examen peut aussi tout faire à la place d'un enseignant qui n'a pas le temps (voir le guide).
   { divider: 'À la place d\'un enseignant' },
   { label: 'Corriger Examens en Ligne', href: '/dashboard/professor/online-correction', icon: 'fa-check-double' },

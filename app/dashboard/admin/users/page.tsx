@@ -45,8 +45,9 @@ function initials(name: string) {
 export default function AdminUsersPage() {
   const { success, error } = useToast()
   const { user: me } = useAuth()
-  // Responsable d'examen : il CONSULTE les comptes (listes, étudiants compris) mais ne les gère pas.
-  const readOnly = me?.role === 'responsable_examen'
+  // Responsable d'examen : il gère tous les comptes SAUF les comptes administrateurs (le serveur le refuse aussi).
+  const readOnly = false
+  const isManager = me?.role === 'responsable_examen'
 
   const [search, setSearch]       = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -322,7 +323,7 @@ export default function AdminUsersPage() {
             <i className="fas fa-users" style={{ color: 'var(--primary)' }} />
             {readOnly ? 'Utilisateurs' : 'Gestion des Utilisateurs'}
           </h2>
-          <p style={{ color: 'var(--text-muted)', fontSize:17, marginTop: 4 }}>{readOnly ? 'Consultation des comptes (lecture seule)' : 'Gérez les comptes admins, professeurs et étudiants'}</p>
+          <p style={{ color: 'var(--text-muted)', fontSize:17, marginTop: 4 }}>{isManager ? 'Gérez les comptes des enseignants, surveillants, responsables et étudiants (les comptes administrateurs sont réservés à l’administrateur)' : 'Gérez les comptes admins, professeurs et étudiants'}</p>
         </div>
         {!readOnly && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -453,6 +454,11 @@ export default function AdminUsersPage() {
               </td>
               {!readOnly && (
               <td>
+                {isManager && role === 'admin' ? (
+                  <span title="Seul l’administrateur peut modifier ou supprimer un compte administrateur" style={{ fontSize:14.5, color: 'var(--text-muted)' }}>
+                    <i className="fas fa-lock" style={{ marginRight: 6 }} />Réservé à l’administrateur
+                  </span>
+                ) : (
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <button onClick={() => openEdit(u)}
                     style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '5px 12px', fontSize:15.5, borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', color: 'var(--text)' }}>
@@ -472,6 +478,7 @@ export default function AdminUsersPage() {
                     </button>
                   )}
                 </div>
+                )}
               </td>
               )}
             </tr>
@@ -610,7 +617,7 @@ export default function AdminUsersPage() {
                 <option value="surveillant">Surveillant</option>
                 <option value="superviseur">Superviseur</option>
                 <option value="responsable_examen">Responsable d&apos;examen</option>
-                <option value="admin">Administrateur</option>
+                {!isManager && <option value="admin">Administrateur</option>}
               </select>
             )}
           </Fg>

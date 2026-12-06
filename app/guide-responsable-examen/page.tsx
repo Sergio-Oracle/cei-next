@@ -81,7 +81,7 @@ export default function GuideResponsableExamen() {
               <div className="feature-item"><i className="fas fa-eye" /><h5>Tout voir</h5><p>Tous les sujets, tous les examens (brouillons, planifiés, en cours, terminés), toutes les copies et tous les résultats.</p></div>
               <div className="feature-item"><i className="fas fa-hand-holding-hand" /><h5>Faire à la place de l&apos;enseignant</h5><p>Créer le sujet, programmer l&apos;examen, le lancer, le suivre, corriger et publier : tout le parcours, de A à Z.</p></div>
               <div className="feature-item"><i className="fas fa-bell" /><h5>Être prévenu</h5><p>Vous recevez les alertes de tous les examens (cloche et page Notifications), sans dépendre de l&apos;enseignant.</p></div>
-              <div className="feature-item"><i className="fas fa-user-lock" /><h5>Une seule limite</h5><p>Vous ne créez, ne modifiez et ne supprimez pas les comptes utilisateurs : la liste reste consultable en lecture seule.</p></div>
+              <div className="feature-item"><i className="fas fa-user-lock" /><h5>Une seule limite</h5><p>Vous gérez tous les comptes utilisateurs, sauf ceux des administrateurs : vous ne pouvez ni en créer, ni en modifier, ni en supprimer.</p></div>
             </div>
             <div className="info"><i className="fas fa-info-circle" /><div>L&apos;enseignant responsable de l&apos;EC garde ses droits : si vous avez créé un examen à sa place, il le voit, peut le modifier et le corriger. Un tuteur voit, surveille et corrige, mais ne modifie pas et ne publie pas.</div></div>
           </div>
@@ -133,9 +133,9 @@ export default function GuideResponsableExamen() {
         </div>
 
         <div className="section" id="limites">
-          <div className="section-header"><div className="section-icon"><i className="fas fa-circle-info" /></div><h2>5. Ce que vous ne gérez pas</h2></div>
+          <div className="section-header"><div className="section-icon"><i className="fas fa-circle-info" /></div><h2>5. Une seule limite : les administrateurs</h2></div>
           <div className="section-body">
-            <p style={{color:'#475569'}}>La <strong>gestion des comptes utilisateurs</strong> (création, modification, suppression, import de comptes) et les <strong>clés d&apos;accès externes</strong> restent réservées à l&apos;administrateur. Si un étudiant ou un enseignant n&apos;arrive pas à se connecter, transmettez la demande à l&apos;administrateur de la plateforme.</p>
+            <p style={{color:'#475569'}}>Vous gérez les <strong>comptes utilisateurs</strong> (création, modification, suppression, import de comptes, mot de passe, activation) de tous les rôles, <strong>sauf les comptes administrateurs</strong> : vous ne pouvez ni en créer, ni en modifier, ni en supprimer, ni donner le rôle d&apos;administrateur à un compte. Seul l&apos;administrateur de la plateforme le fait.</p>
           </div>
         </div>
       </div>
