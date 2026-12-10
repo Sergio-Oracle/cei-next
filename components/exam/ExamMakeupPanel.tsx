@@ -7,22 +7,42 @@ import { useToast } from '@/contexts/ToastContext'
 import { localInputToIso } from '@/lib/datetime'
 import { errMsg } from '@/lib/errors'
 
-interface Candidate { id: number; name: string; email: string; absent: boolean; below_average: boolean; composed: boolean; score: number | null; makeup: string | null }
+interface Candidate {
+  id: number; name: string; email: string; absent: boolean; below_average: boolean; composed: boolean; score: number | null
+  makeup: string | null; where: string | null; pending: string | null; in_target: boolean
+}
 interface CandidatesResponse { candidates: Candidate[]; total: number; priority_total: number; absent_total: number; below_total: number; composed_total: number }
 interface Makeup { id: number; title: string; start_time: string; end_time: string; status: string; students: number; participants: number }
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
+const note = (x: number | null) => String(x).replace('.', ',')
+
+/** Situation affichée : le DERNIER résultat connu (dernier rattrapage terminé où l'étudiant était convoqué, sinon l'examen d'origine). */
+function situation(c: Candidate, adding: boolean): string {
+  if (adding && c.in_target) return 'Déjà convoqué'
+  if (c.pending) return `Convoqué au ${c.pending}, pas encore terminé`
+  const at = c.where ? ` au ${c.where}` : ''
+  if (c.absent) return `Absent${at}`
+  if (c.below_average) return `Sous la moyenne${at} (${note(c.score)}/20)`
+  return `A composé${at}${c.score != null ? ` (${note(c.score)}/20)` : ''}`
+}
+
 /** Rattrapage : une SESSION À PART (autre date, mêmes questions) pour les étudiants qui n'ont pas pu composer — absents, sans moyens de
- *  connexion, empêchés. Distinct des vagues : il ne modifie ni l'examen, ni ses vagues, ni les copies déjà rendues. */
+ *  connexion, empêchés. Distinct des vagues : il ne modifie ni l'examen, ni ses vagues, ni les copies déjà rendues.
+ *  Autant de rattrapages que nécessaire : depuis l'examen d'origine OU depuis un rattrapage (« Organiser un nouveau rattrapage »),
+ *  les absents d'un rattrapage terminé sont de nouveau proposés. */
 export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, basePath, ended }: {
   examId: number; durationMinutes: number; makeupOfId?: number | null; basePath: string; ended: boolean
 }) {
   const { success, error } = useToast()
   const isMakeup = !!makeupOfId
   const [makeups, setMakeups] = useState<Makeup[]>([])
-  const [open, setOpen] = useState(false)
+  const [selfEnded, setSelfEnded] = useState(false)      // ce rattrapage est terminé : on n'y ajoute plus personne
+  const [mode, setMode] = useState<'add' | 'new' | null>(null)
+  const open = mode !== null
+  const adding = mode === 'add'
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
@@ -33,9 +53,13 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
   const [end, setEnd] = useState('')
 
   const loadMakeups = useCallback(async () => {
-    if (isMakeup) return
-    try { setMakeups((await api.get<{ makeups: Makeup[] }>(`/api/online_exams/${examId}/makeups`)).makeups || []) } catch { setMakeups([]) }
-  }, [examId, isMakeup])
+    try {
+      const list = (await api.get<{ makeups: Makeup[] }>(`/api/online_exams/${examId}/makeups`)).makeups || []
+      const self = list.find(m => m.id === examId)
+      setSelfEnded(!!self && new Date(self.end_time).getTime() <= Date.now())
+      setMakeups(list)
+    } catch { setMakeups([]) }
+  }, [examId])
   useEffect(() => { loadMakeups() }, [loadMakeups])
 
   async function load(q = search, all = everyone) {
@@ -49,7 +73,8 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
   }
   useEffect(() => { if (open) load(search, everyone) }, [open, everyone]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selectable = data.candidates.filter(c => !c.makeup)
+  const locked = (c: Candidate) => adding && c.in_target
+  const selectable = data.candidates.filter(c => !locked(c))
   function toggle(id: number) {
     setPicked(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
   }
@@ -75,11 +100,11 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
 
   async function submit() {
     if (picked.size === 0) { error('Choisissez au moins un étudiant'); return }
-    if (!isMakeup && (!start || !end)) { error('Indiquez le début et la fin du rattrapage'); return }
-    if (!confirm(`${isMakeup ? 'Ajouter' : 'Convoquer'} ${picked.size} étudiant(s) au rattrapage ? Ils seront prévenus par notification et par e-mail.`)) return
+    if (!adding && (!start || !end)) { error('Indiquez le début et la fin du rattrapage'); return }
+    if (!confirm(`${adding ? 'Ajouter' : 'Convoquer'} ${picked.size} étudiant(s) ${adding ? 'à ce' : 'à un nouveau'} rattrapage ? Ils seront prévenus par notification et par e-mail.`)) return
     setBusy(true)
     try {
-      if (isMakeup) {
+      if (adding) {
         await api.post(`/api/online_exams/${examId}/makeup_students`, { student_ids: Array.from(picked) })
         success('Étudiants ajoutés au rattrapage')
       } else {
@@ -87,9 +112,9 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
           student_ids: Array.from(picked), start_time: localInputToIso(start), end_time: localInputToIso(end),
         })
         success('Rattrapage organisé')
-        await loadMakeups()
       }
-      setPicked(new Set()); setStart(''); setEnd(''); setOpen(false)
+      await loadMakeups()
+      setPicked(new Set()); setStart(''); setEnd(''); setMode(null)
     } catch (e: unknown) { error(errMsg(e) || 'Opération impossible') } finally { setBusy(false) }
   }
 
@@ -110,6 +135,8 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
           <p style={{ marginTop: 0, color: 'var(--text-muted)', fontSize: 15 }}>
             Cette session est un <strong>rattrapage</strong> : mêmes questions que l’examen d’origine, réservée aux étudiants convoqués.{' '}
             <Link href={`${basePath}/${makeupOfId}`}>Voir l’examen d’origine</Link>
+            <br />Pour les étudiants qui n’ont pas pu faire ce rattrapage, organisez un <strong>nouveau rattrapage</strong> : les absents
+            d’un rattrapage terminé sont de nouveau proposés en premier.
           </p>
         ) : (
           <p style={{ marginTop: 0, color: 'var(--text-muted)', fontSize: 15 }}>
@@ -119,14 +146,14 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
           </p>
         )}
 
-        {!isMakeup && makeups.length > 0 && (
+        {makeups.length > 0 && (
           <div style={{ overflowX: 'auto', marginBottom: 14 }}>
             <table className="table" style={{ width: '100%' }}>
               <thead><tr><th>Rattrapage</th><th>Créneau (heure locale)</th><th>Convoqués</th><th>Présents</th></tr></thead>
               <tbody>
                 {makeups.map(m => (
                   <tr key={m.id}>
-                    <td><Link href={`${basePath}/${m.id}`}><strong>{m.title}</strong></Link></td>
+                    <td>{m.id === examId ? <><strong>{m.title}</strong> (cette session)</> : <Link href={`${basePath}/${m.id}`}><strong>{m.title}</strong></Link>}</td>
                     <td>{fmt(m.start_time)} → {new Date(m.end_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</td>
                     <td>{m.students}</td><td>{m.participants}</td>
                   </tr>
@@ -141,9 +168,16 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
         )}
 
         {(isMakeup || ended) && !open && (
-          <button className="btn btn-primary" onClick={() => setOpen(true)}>
-            <i className="fas fa-user-plus" /> {isMakeup ? 'Ajouter des étudiants' : 'Organiser un rattrapage'}
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {isMakeup && !selfEnded && (
+              <button className="btn btn-primary" onClick={() => { setPicked(new Set()); setMode('add') }}>
+                <i className="fas fa-user-plus" /> Ajouter des étudiants à ce rattrapage
+              </button>
+            )}
+            <button className={`btn ${isMakeup && !selfEnded ? 'btn-secondary' : 'btn-primary'}`} onClick={() => { setPicked(new Set()); setMode('new') }}>
+              <i className="fas fa-rotate-right" /> {isMakeup || makeups.length > 0 ? 'Organiser un nouveau rattrapage' : 'Organiser un rattrapage'}
+            </button>
+          </div>
         )}
 
         {open && (
@@ -168,7 +202,7 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
             </div>
             {selectable.length > 0 && (
               <div style={{ marginBottom: 10 }}>
-                <button className="btn btn-secondary" onClick={() => setPicked(prev => { const n = new Set(prev); data.candidates.filter(c => !c.makeup && (c.absent || c.below_average)).forEach(c => n.add(c.id)); return n })}>
+                <button className="btn btn-secondary" onClick={() => setPicked(prev => { const n = new Set(prev); data.candidates.filter(c => !locked(c) && !c.pending && (c.absent || c.below_average)).forEach(c => n.add(c.id)); return n })}>
                   <i className="fas fa-check-double" /> Sélectionner tous les absents et les étudiants sous la moyenne
                 </button>
               </div>
@@ -184,10 +218,10 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
                   </tr></thead>
                   <tbody>
                     {data.candidates.map(c => (
-                      <tr key={c.id} onClick={() => { if (!c.makeup) toggle(c.id) }} style={{ cursor: c.makeup ? 'default' : 'pointer', opacity: c.makeup ? 0.55 : 1 }}>
-                        <td><input type="checkbox" disabled={!!c.makeup} checked={picked.has(c.id)} onChange={() => toggle(c.id)} onClick={e => e.stopPropagation()} /></td>
+                      <tr key={c.id} onClick={() => { if (!locked(c)) toggle(c.id) }} style={{ cursor: locked(c) ? 'default' : 'pointer', opacity: locked(c) ? 0.55 : 1 }}>
+                        <td><input type="checkbox" disabled={locked(c)} checked={picked.has(c.id)} onChange={() => toggle(c.id)} onClick={e => e.stopPropagation()} /></td>
                         <td><strong>{c.name}</strong></td><td>{c.email}</td>
-                        <td>{c.makeup ? 'Déjà convoqué' : c.absent ? 'Absent' : c.below_average ? `Sous la moyenne (${String(c.score).replace('.', ',')}/20)` : `A composé${c.score != null ? ` (${String(c.score).replace('.', ',')}/20)` : ''}`}</td>
+                        <td>{situation(c, adding)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -197,7 +231,7 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
             {data.total > data.candidates.length && (
               <small style={{ color: 'var(--text-muted)' }}>Seuls les {data.candidates.length} premiers sont affichés : utilisez la recherche pour affiner.</small>
             )}
-            {!isMakeup && (
+            {!adding && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginTop: 16 }}>
                 <div><label style={{ fontWeight: 600, fontSize: 15 }}>Début du rattrapage</label>
                   <input type="datetime-local" className="form-control" value={start} onChange={e => onStart(e.target.value)} /></div>
@@ -208,9 +242,9 @@ export default function ExamMakeupPanel({ examId, durationMinutes, makeupOfId, b
             )}
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
               <button className="btn btn-success" disabled={busy || picked.size === 0} onClick={submit}>
-                <i className={`fas ${busy ? 'fa-spinner fa-spin' : 'fa-check'}`} /> {isMakeup ? 'Ajouter au rattrapage' : 'Organiser le rattrapage'}
+                <i className={`fas ${busy ? 'fa-spinner fa-spin' : 'fa-check'}`} /> {adding ? 'Ajouter à ce rattrapage' : 'Organiser le rattrapage'}
               </button>
-              <button className="btn btn-secondary" onClick={() => setOpen(false)}>Annuler</button>
+              <button className="btn btn-secondary" onClick={() => setMode(null)}>Annuler</button>
             </div>
           </>
         )}
