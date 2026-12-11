@@ -100,7 +100,7 @@ export default function AdminCreateSubjectPage() {
 
   /* ── hooks ── */
   const {
-    uploading, phase, created, editContent, editRubric, dragOver,
+    uploading, phase, progress, created, editContent, editRubric, dragOver,
     setEditContent, setEditRubric, setDragOver, setCreated,
     upload, reset: resetUpload,
   } = useSubjectUpload(
@@ -358,10 +358,10 @@ export default function AdminCreateSubjectPage() {
             </div>
             <div style={{ padding:'0 28px 24px' }}>
               <div style={{ height:6, background:'var(--border)', borderRadius:99, overflow:'hidden' }}>
-                <div style={{ height:'100%', borderRadius:99, background:'var(--primary)', transition:'width .6s ease', width: phase===1?'20%': phase===2?'50%': phase===3?'80%': phase===4?'100%':'5%' }} />
+                <div style={{ height:'100%', borderRadius:99, background:'var(--primary)', transition:'width .6s ease', width: phase===1?'20%': phase===2?'50%': phase===3?`${55 + (progress && progress.stage==='rubric' && progress.total>0 ? Math.round(35*progress.done/progress.total) : 0)}%`: phase===4?'100%':'5%' }} />
               </div>
               <div style={{ marginTop:8, fontSize:14.5, color:'var(--text-muted)', textAlign:'center' }}>
-                {phase===1?'Extraction en cours…': phase===2?'Analyse en cours…': phase===3?'Génération du barème…': 'Finalisation…'}
+                {phase===1?'Extraction en cours…': phase===2?'Analyse en cours…': phase===3?(progress && progress.stage==='rubric' && progress.total>1 ? `Génération du barème : lot ${Math.min(progress.done + 1, progress.total)} sur ${progress.total}…` : progress && progress.stage==='finalize' ? 'Vérifications finales…' : 'Génération du barème…'): 'Finalisation…'}
               </div>
             </div>
           </div>

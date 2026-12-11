@@ -43,6 +43,8 @@ export interface UseSubjectUploadReturn {
   // state
   uploading: boolean
   phase: number       // 0=idle 1=extract 2=analyse 3=generate 4=done
+  /** Avancement RÉEL côté serveur (lot de barème n sur N…) ; null tant que le serveur n'a rien indiqué (écran minuté). */
+  progress: { stage: string; done: number; total: number } | null
   created: CreatedSubject | null
   editContent: string
   editRubric: string
@@ -64,9 +66,12 @@ export function useSubjectUpload(
 ): UseSubjectUploadReturn {
   const t1 = useRef<ReturnType<typeof setTimeout> | null>(null)
   const t2 = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null)
+  const serverDriven = useRef(false)
 
   const [uploading,    setUploading]    = useState(false)
   const [phase,        setPhase]        = useState(0)
+  const [progress,     setProgress]     = useState<{ stage: string; done: number; total: number } | null>(null)
   const [created,      setCreated]      = useState<CreatedSubject | null>(null)
   const [editContent,  setEditContent]  = useState('')
   const [editRubric,   setEditRubric]   = useState('')
@@ -89,8 +94,23 @@ export function useSubjectUpload(
 
     setUploading(true)
     setPhase(1)
-    t1.current = setTimeout(() => setPhase(2), 4000)
-    t2.current = setTimeout(() => setPhase(3), 9000)
+    setProgress(null)
+    serverDriven.current = false
+    // Étapes minutées tant que le serveur n'a rien indiqué ; dès qu'il indique l'étape réelle, c'est lui qui décide.
+    t1.current = setTimeout(() => { if (!serverDriven.current) setPhase(2) }, 4000)
+    t2.current = setTimeout(() => { if (!serverDriven.current) setPhase(3) }, 9000)
+    const pid = (typeof crypto !== 'undefined' && 'randomUUID' in crypto) ? crypto.randomUUID() : `p${Date.now()}${Math.random().toString(36).slice(2, 10)}`
+    const STAGE_PHASE: Record<string, number> = { extract: 1, analyse: 2, rubric: 3, finalize: 3 }
+    poll.current = setInterval(async () => {
+      try {
+        const r = await api.get<{ stage: string | null; done?: number; total?: number }>(`/api/subjects/upload-progress/${pid}`)
+        if (r && r.stage && STAGE_PHASE[r.stage]) {
+          serverDriven.current = true
+          setPhase(STAGE_PHASE[r.stage])
+          setProgress({ stage: r.stage, done: r.done ?? 0, total: r.total ?? 0 })
+        }
+      } catch { /* le suivi est facultatif : l'écran garde son affichage minuté */ }
+    }, 2000)
 
     try {
       const fd = new FormData()
@@ -98,6 +118,7 @@ export function useSubjectUpload(
       if (ecId) fd.append('ec_id', ecId)
       if (selectedTypes.length) fd.append('question_types', selectedTypes.join(','))
       fd.append('rubric_mode', rubricMode)
+      fd.append('progress_id', pid)
       fd.append('total_points', String(totalPoints))
       if (expectedQuestions && expectedQuestions > 0) fd.append('expected_questions', String(expectedQuestions))
       files.forEach(f => fd.append('files', f))
@@ -117,13 +138,15 @@ export function useSubjectUpload(
     } finally {
       if (t1.current) clearTimeout(t1.current)
       if (t2.current) clearTimeout(t2.current)
+      if (poll.current) clearInterval(poll.current)
       setUploading(false)
       setPhase(0)
+      setProgress(null)
     }
   }
 
   return {
-    uploading, phase, created, editContent, editRubric, dragOver,
+    uploading, phase, progress, created, editContent, editRubric, dragOver,
     setEditContent, setEditRubric, setDragOver, setCreated,
     upload, reset,
   }
