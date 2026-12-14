@@ -5,6 +5,7 @@ import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { errMsg } from '@/lib/errors'
+import './feedback.css'
 import {
   CATEGORIES, MESSAGE_MAX, MESSAGE_MIN, categoryOf, statusOf, ROLE_LABELS,
   type FeedbackCategory, type FeedbackItem,
@@ -49,6 +50,11 @@ export default function FeedbackPage() {
     finally { setSending(false) }
   }
 
+  const len = message.trim().length
+  const pct = Math.min(100, Math.round((len / MESSAGE_MAX) * 100))
+  const counterCls = len === 0 ? '' : tooShort ? 'is-low' : 'is-ok'
+  const initials = (user?.full_name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || '?'
+
   return (
     <div>
       <div className="page-header">
@@ -58,88 +64,113 @@ export default function FeedbackPage() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 20 }}>
-        <form onSubmit={send}>
-          <div className="form-group">
-            <label>Type de message</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {CATEGORIES.map(c => (
-                <button key={c.value} type="button" title={c.hint}
-                  className={`btn btn-sm ${category === c.value ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setCategory(c.value)} aria-pressed={category === c.value}>
-                  <i className={`fa-solid ${c.icon}`} /> {c.label}
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: 14.5, color: 'var(--text-muted)', marginTop: 6 }}>{categoryOf(category).hint}</div>
+      <div className="fb-layout">
+        <form className="fb-card fb-compose" onSubmit={send}>
+          <h3 className="fb-section-title">1 · De quoi s’agit-il ?</h3>
+          <div className="fb-types" role="radiogroup" aria-label="Type de message">
+            {CATEGORIES.map(c => (
+              <button key={c.value} type="button" role="radio" aria-checked={category === c.value}
+                className={`fb-type c-${c.value}${category === c.value ? ' is-active' : ''}`}
+                onClick={() => setCategory(c.value)}>
+                <span className="fb-type-icon"><i className={`fa-solid ${c.icon}`} /></span>
+                <span className="fb-type-label">{c.label}</span>
+                <span className="fb-type-hint">{c.hint}</span>
+              </button>
+            ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-            <div className="form-group">
-              <label>Nom complet</label>
-              <input className="form-control" value={user?.full_name ?? ''} readOnly disabled />
+          <h3 className="fb-section-title">2 · Votre message</h3>
+          <div className="fb-sender">
+            <span className="fb-avatar" aria-hidden="true">{initials}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="fb-sender-name">{user?.full_name}</div>
+              <div className="fb-sender-meta">{user?.email}{user?.role ? ` · ${ROLE_LABELS[user.role] ?? user.role}` : ''}</div>
             </div>
-            <div className="form-group">
-              <label>E-mail</label>
-              <input className="form-control" value={user?.email ?? ''} readOnly disabled />
-            </div>
+            <span className="fb-sender-note"><i className="fa-solid fa-lock" /> Renseigné automatiquement</span>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="fb-subject">Sujet</label>
-            <input id="fb-subject" className="form-control" value={subject} maxLength={200}
-              onChange={e => setSubject(e.target.value)} placeholder="En quelques mots (facultatif)" />
+          <div className="fb-field">
+            <label htmlFor="fb-subject">Sujet <span className="fb-hint">(facultatif)</span></label>
+            <input id="fb-subject" className="fb-input" value={subject} maxLength={200}
+              onChange={e => setSubject(e.target.value)} placeholder="Résumez votre message en quelques mots" />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="fb-message">Message *</label>
-            <textarea id="fb-message" className="form-control" rows={7} value={message} maxLength={MESSAGE_MAX}
+          <div className="fb-field">
+            <label htmlFor="fb-message">Message <span className="req">*</span></label>
+            <textarea id="fb-message" className="fb-textarea" value={message} maxLength={MESSAGE_MAX}
               onChange={e => setMessage(e.target.value)}
               placeholder="Décrivez votre demande ou votre souhait : ce que vous voulez faire, ce qui vous gêne, ce qui pourrait être mieux…" />
-            <div style={{ fontSize: 14, color: 'var(--text-muted)', textAlign: 'right', marginTop: 4 }}>{message.length} / {MESSAGE_MAX}</div>
+            <div className={`fb-counter ${counterCls}`}>
+              <span>{tooShort && len > 0 ? `Encore ${MESSAGE_MIN - len} caractère${MESSAGE_MIN - len > 1 ? 's' : ''} minimum` : `Minimum ${MESSAGE_MIN} caractères`}</span>
+              <span className="fb-counter-bar"><span style={{ width: `${pct}%` }} /></span>
+              <span>{len} / {MESSAGE_MAX}</span>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" type="submit" disabled={sending || tooShort}>
-              {sending ? <><i className="fa-solid fa-spinner spin" /> Envoi…</> : <>Envoyer le message <i className="fa-solid fa-arrow-right" /></>}
+          <div className="fb-actions">
+            <span className="fb-hint"><i className="fa-regular fa-clock" /> Nous répondons dès que possible, vous serez notifié ici.</span>
+            <button className="fb-send" type="submit" disabled={sending || tooShort}>
+              {sending ? <><i className="fa-solid fa-spinner spin" /> Envoi…</> : <><i className="fa-solid fa-paper-plane" /> Envoyer le message</>}
             </button>
-            <span style={{ fontSize: 14.5, color: 'var(--text-muted)' }}>
-              Envoyé en tant que {user?.full_name}{user?.role ? ` (${ROLE_LABELS[user.role] ?? user.role})` : ''}.
-            </span>
           </div>
         </form>
+
+        <aside className="fb-aside">
+          <div className="fb-card fb-help">
+            <h3>Comment ça marche</h3>
+            <ol className="fb-steps">
+              <li><span className="fb-step-n">1</span><span><strong>Vous écrivez</strong>Choisissez le type et décrivez votre besoin.</span></li>
+              <li><span className="fb-step-n">2</span><span><strong>L’équipe lit</strong>Les administrateurs sont prévenus aussitôt.</span></li>
+              <li><span className="fb-step-n">3</span><span><strong>Vous êtes informé</strong>La réponse apparaît ci-dessous et vous recevez une notification.</span></li>
+            </ol>
+          </div>
+          <div className="fb-card fb-help">
+            <h3>Pour être bien compris</h3>
+            <ul className="fb-tips">
+              <li>Une seule idée ou un seul problème par message.</li>
+              <li>Pour un problème : indiquez la page concernée et ce que vous attendiez.</li>
+              <li>N’écrivez jamais votre mot de passe.</li>
+            </ul>
+          </div>
+        </aside>
       </div>
 
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Mes messages</h3>
+      <div className="fb-card fb-history">
+        <div className="fb-history-head">
+          <h3><i className="fa-regular fa-comments" style={{ marginRight: 10, color: 'var(--primary)' }} />Mes messages</h3>
+          {!loading && mine.length > 0 && <span className="fb-count">{mine.length} message{mine.length > 1 ? 's' : ''}</span>}
+        </div>
         {loading ? (
           <p><i className="fa-solid fa-spinner spin" /> Chargement…</p>
         ) : mine.length === 0 ? (
-          <p className="empty-message">Vous n’avez pas encore écrit à l’équipe.</p>
+          <div className="fb-empty"><i className="fa-regular fa-paper-plane" />Vous n’avez pas encore écrit à l’équipe.<br />Votre premier message apparaîtra ici avec la réponse.</div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="fb-list">
             {mine.map(m => (
-              <div key={m.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <strong>
-                    <i className={`fa-solid ${categoryOf(m.category).icon}`} style={{ marginRight: 8, color: 'var(--primary)' }} />
-                    {m.subject || categoryOf(m.category).label}
-                  </strong>
-                  <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <StatusBadge status={m.status} />
-                    <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : ''}</span>
-                  </span>
-                </div>
-                <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0' }}>{m.message}</p>
-                {m.response && (
-                  <div style={{ marginTop: 10, padding: 12, background: 'var(--background)', borderLeft: '3px solid var(--success)', borderRadius: 'var(--radius)' }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>
-                      <i className="fa-solid fa-reply" /> Réponse de l’équipe{m.responded_at ? ` · ${new Date(m.responded_at).toLocaleDateString('fr-FR')}` : ''}
-                    </div>
-                    <div style={{ whiteSpace: 'pre-wrap' }}>{m.response}</div>
+              <article key={m.id} className={`fb-msg c-${categoryOf(m.category).value}`}>
+                <div className="fb-msg-bar" />
+                <div className="fb-msg-body">
+                  <div className="fb-msg-top">
+                    <span className="fb-msg-title">
+                      <span className="ico"><i className={`fa-solid ${categoryOf(m.category).icon}`} /></span>
+                      <span>{m.subject || categoryOf(m.category).label}</span>
+                    </span>
+                    <span className="fb-msg-meta">
+                      <StatusBadge status={m.status} />
+                      {m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : ''}
+                    </span>
                   </div>
-                )}
-              </div>
+                  <p className="fb-msg-text">{m.message}</p>
+                  {m.response ? (
+                    <div className="fb-reply">
+                      <div className="fb-reply-head"><i className="fa-solid fa-circle-check" /> Réponse de l’équipe{m.responded_at ? ` · ${new Date(m.responded_at).toLocaleDateString('fr-FR')}` : ''}</div>
+                      <div className="fb-reply-text">{m.response}</div>
+                    </div>
+                  ) : (
+                    <div className="fb-waiting"><i className="fa-regular fa-hourglass-half" /> En attente de réponse</div>
+                  )}
+                </div>
+              </article>
             ))}
           </div>
         )}
