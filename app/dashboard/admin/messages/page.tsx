@@ -132,12 +132,19 @@ export default function AdminMessagesPage() {
                   <td style={{ maxWidth: 420 }}>
                     <div style={{ fontWeight: m.read ? 400 : 700 }}>{m.subject || '—'}</div>
                     <div style={{ fontSize: 14.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.message}</div>
+                    {m.response && (
+                      <div style={{ fontSize: 13.5, marginTop: 4, color: 'var(--success, #16a34a)' }}>
+                        <i className="fa-solid fa-circle-check" /> Répondu{m.responded_at ? ` le ${new Date(m.responded_at).toLocaleDateString('fr-FR')}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td><StatusBadge status={m.status} /></td>
                   <td>{m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : ''}</td>
                   <td onClick={e => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="btn btn-sm btn-primary" onClick={() => open(m)} title="Ouvrir / répondre"><i className="fa-solid fa-reply" /></button>
+                      {m.response
+                        ? <button className="btn btn-sm btn-secondary" onClick={() => open(m)} title="Voir la réponse envoyée"><i className="fa-solid fa-envelope-circle-check" /></button>
+                        : <button className="btn btn-sm btn-primary" onClick={() => open(m)} title="Ouvrir / répondre"><i className="fa-solid fa-reply" /></button>}
                       <button className="btn btn-sm btn-danger" onClick={() => remove(m)} title="Supprimer"><i className="fa-solid fa-trash" /></button>
                     </div>
                   </td>
@@ -184,6 +191,12 @@ export default function AdminMessagesPage() {
               {STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </div>
+          {selected.response && (
+            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 'var(--radius)', background: 'var(--background)', color: 'var(--text-muted)', fontSize: 14.5 }}>
+              <i className="fa-solid fa-circle-check" style={{ color: 'var(--success, #16a34a)' }} /> Réponse déjà envoyée{selected.responded_at ? ` le ${new Date(selected.responded_at).toLocaleString('fr-FR')}` : ''}.
+              {' '}{selected.role === 'visiteur' ? 'Un nouvel e-mail ne part que si vous modifiez le texte.' : 'L’auteur n’est notifié de nouveau que si vous modifiez le texte.'}
+            </div>
+          )}
           <div className="form-group">
             <label>{selected.role === 'visiteur' ? 'Réponse (facultative — envoyée par e-mail au visiteur, qui n’a pas de compte)' : 'Réponse à l’auteur (facultative — il la verra dans « Écrire à l’équipe » et sera notifié)'}</label>
             <textarea className="form-control" rows={5} maxLength={3000} value={response} onChange={e => setResponse(e.target.value)} placeholder="Merci pour votre message…" />
