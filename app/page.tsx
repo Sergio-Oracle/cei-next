@@ -3,6 +3,7 @@
 import './landing.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import ContactForm from '@/components/landing/ContactForm'
 
 // Écrit le cookie googtrans sur l'hôte exact ET tous les niveaux de
 // domaine parents plausibles (ex. cei.unchk.sn → .cei.unchk.sn, .unchk.sn).
@@ -708,6 +709,18 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ── Contact : formulaire public (visiteurs sans compte) ── */}
+      <section id="contact" className="contact-section">
+        <div className="container contact-grid">
+          <div className="contact-intro">
+            <h2>Une idée, un besoin ? Écrivez-nous</h2>
+            <p>Vous n&apos;avez pas encore de compte ? Dites-nous ce dont vous avez besoin : une démonstration, une formation, une fonctionnalité, une question. L&apos;équipe de la plateforme lit chaque message.</p>
+            <p className="contact-note"><i className="fas fa-envelope" /> Nous vous répondons à l&apos;adresse e-mail indiquée.</p>
+          </div>
+          <ContactForm />
+        </div>
+      </section>
+
       {/* ── Footer ── */}
       <footer className="footer">
         <div className="footer-content">
@@ -746,6 +759,7 @@ export default function LandingPage() {
             <p><i className="fas fa-map-marker-alt" /> Cité du Savoir – Diamniadio, Castors, avenue Bourguiba, rue n°13</p>
             <p><i className="fas fa-phone" /> +221 30 108 41 53</p>
             <p><i className="fas fa-envelope" /> visioplus@unchk.edu.sn</p>
+            <a href="#contact" onClick={e=>{e.preventDefault();goTo('contact')}}><i className="fas fa-paper-plane" style={{ width: 16, marginRight: 6 }} />Nous écrire</a>
           </div>
         </div>
         <div className="footer-bottom">

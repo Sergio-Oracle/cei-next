@@ -35,7 +35,7 @@ export const STATUSES: { value: FeedbackStatus; label: string; cls: string }[] =
 
 export const ROLE_LABELS: Record<string, string> = {
   admin: 'Administrateur', responsable_examen: "Responsable d'examen", professor: 'Enseignant',
-  student: 'Étudiant', surveillant: 'Surveillant', superviseur: 'Superviseur',
+  student: 'Étudiant', visiteur: 'Visiteur (sans compte)', surveillant: 'Surveillant', superviseur: 'Superviseur',
 }
 
 export const categoryOf = (v: string) => CATEGORIES.find(c => c.value === v) ?? CATEGORIES[3]

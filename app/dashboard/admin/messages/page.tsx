@@ -170,7 +170,7 @@ export default function AdminMessagesPage() {
             </select>
           </div>
           <div className="form-group">
-            <label>Réponse à l’auteur (facultative — il la verra dans « Écrire à l’équipe » et sera notifié)</label>
+            <label>{selected.role === 'visiteur' ? 'Réponse (facultative — envoyée par e-mail au visiteur, qui n’a pas de compte)' : 'Réponse à l’auteur (facultative — il la verra dans « Écrire à l’équipe » et sera notifié)'}</label>
             <textarea className="form-control" rows={5} maxLength={3000} value={response} onChange={e => setResponse(e.target.value)} placeholder="Merci pour votre message…" />
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>

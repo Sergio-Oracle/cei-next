@@ -621,6 +621,59 @@ section h2 {
 }
 
 /* ============================================================================
+   CONTACT — formulaire public (visiteurs sans compte)
+   ============================================================================ */
+.contact-section {
+    background: var(--primary-dark);
+    color: white;
+    padding: 80px 20px;
+}
+.contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 48px;
+    align-items: start;
+}
+.contact-intro h2 { color: white; font-size: 36px; margin-bottom: 16px; }
+.contact-intro p { font-size: 18px; line-height: 1.6; opacity: 0.95; margin-bottom: 16px; }
+.contact-intro .contact-note i { margin-right: 8px; }
+.contact-form { display: flex; flex-direction: column; gap: 14px; }
+.contact-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.contact-input {
+    width: 100%;
+    padding: 18px 22px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    background: white;
+    color: var(--gray-900, #0f172a);
+    font: inherit;
+    font-size: 17px;
+}
+.contact-input::placeholder { color: var(--gray-500); }
+.contact-input:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+textarea.contact-input { resize: vertical; min-height: 140px; }
+.contact-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.contact-btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 16px 30px;
+    border: none; border-radius: 10px;
+    background: white; color: var(--primary-dark);
+    font: inherit; font-size: 17px; font-weight: 700;
+    cursor: pointer;
+}
+.contact-btn:hover:not(:disabled) { background: var(--gray-100); }
+.contact-btn:disabled { opacity: 0.7; cursor: wait; }
+.contact-error { background: rgba(255, 255, 255, 0.95); color: #b91c1c; padding: 12px 16px; border-radius: 10px; font-weight: 600; }
+.contact-done { text-align: center; padding: 40px 20px; }
+.contact-done i { font-size: 56px; margin-bottom: 16px; }
+.contact-done p { font-size: 20px; margin-bottom: 24px; }
+@media (max-width: 800px) {
+    .contact-grid { grid-template-columns: 1fr; gap: 28px; }
+    .contact-row { grid-template-columns: 1fr; }
+    .contact-intro h2 { font-size: 28px; }
+}
+
+/* ============================================================================
    FOOTER
    ============================================================================ */
 .footer {
