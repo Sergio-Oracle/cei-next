@@ -15,7 +15,7 @@ interface ListResponse {
   counts: Record<FeedbackStatus, number>; unread: number
 }
 
-const PER_PAGE = 20
+const PER_PAGE_OPTIONS = [10, 20, 50, 100]
 
 function StatusBadge({ status }: { status: string }) {
   const { label, cls } = statusOf(status)
@@ -31,6 +31,7 @@ export default function AdminMessagesPage() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(20)
   const [selected, setSelected] = useState<FeedbackItem | null>(null)
   const [newStatus, setNewStatus] = useState<FeedbackStatus>('new')
   const [response, setResponse] = useState('')
@@ -39,14 +40,14 @@ export default function AdminMessagesPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const qs = new URLSearchParams({ page: String(page), per_page: String(PER_PAGE) })
+      const qs = new URLSearchParams({ page: String(page), per_page: String(perPage) })
       if (status) qs.set('status', status)
       if (category) qs.set('category', category)
       if (query) qs.set('q', query)
       setData(await api.get<ListResponse>(`/api/admin/feedback?${qs}`))
     } catch (e: unknown) { error(errMsg(e, 'Erreur de chargement')) }
     finally { setLoading(false) }
-  }, [page, status, category, query, error])
+  }, [page, perPage, status, category, query, error])
   useEffect(() => { load() }, [load])
 
   // la recherche se lance à la frappe, avec un court délai
@@ -79,7 +80,9 @@ export default function AdminMessagesPage() {
   }
 
   const total = data?.total ?? 0
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE))
+  const pages = Math.max(1, Math.ceil(total / perPage))
+  // après une suppression, ne pas rester sur une page devenue vide
+  useEffect(() => { if (data && page > pages) setPage(pages) }, [data, page, pages])
 
   return (
     <div>
@@ -143,11 +146,23 @@ export default function AdminMessagesPage() {
             </tbody>
           </table>
         </div>
-        {pages > 1 && (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 }}>
-            <button className="btn btn-sm btn-secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><i className="fa-solid fa-chevron-left" /> Précédent</button>
-            <span>Page {page} / {pages} · {total} message{total > 1 ? 's' : ''}</span>
-            <button className="btn btn-sm btn-secondary" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Suivant <i className="fa-solid fa-chevron-right" /></button>
+        {total > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
+              Afficher
+              <select className="form-control" style={{ width: 'auto' }} value={perPage} onChange={e => { setPerPage(Number(e.target.value)); setPage(1) }} aria-label="Messages par page">
+                {PER_PAGE_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+              par page
+            </label>
+            <span style={{ color: 'var(--text-muted)' }}>
+              {(page - 1) * perPage + 1}–{Math.min(page * perPage, total)} sur {total} message{total > 1 ? 's' : ''}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button className="btn btn-sm btn-secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><i className="fa-solid fa-chevron-left" /> Précédent</button>
+              <span>Page {page} / {pages}</span>
+              <button className="btn btn-sm btn-secondary" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Suivant <i className="fa-solid fa-chevron-right" /></button>
+            </div>
           </div>
         )}
       </div>
