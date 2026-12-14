@@ -19,7 +19,7 @@ function StatusBadge({ status }: { status: string }) {
 export default function FeedbackPage() {
   const { user } = useAuth()
   const { success, error } = useToast()
-  const [category, setCategory] = useState<FeedbackCategory>('suggestion')
+  const [category, setCategory] = useState<FeedbackCategory | null>(null)
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
@@ -39,12 +39,13 @@ export default function FeedbackPage() {
 
   async function send(e: React.FormEvent) {
     e.preventDefault()
+    if (!category) { error('Choisissez d’abord le type de votre message.'); return }
     if (tooShort) { error(`Écrivez un message d'au moins ${MESSAGE_MIN} caractères.`); return }
     setSending(true)
     try {
       await api.post('/api/feedback', { category, subject: subject.trim(), message: message.trim() })
       success('Message envoyé. Merci, l’équipe le lira très prochainement.')
-      setSubject(''); setMessage(''); setCategory('suggestion')
+      setSubject(''); setMessage(''); setCategory(null)
       load()
     } catch (err: unknown) { error(errMsg(err, "Le message n'a pas pu être envoyé")) }
     finally { setSending(false) }
@@ -67,6 +68,7 @@ export default function FeedbackPage() {
       <div className="fb-layout">
         <form className="fb-card fb-compose" onSubmit={send}>
           <h3 className="fb-section-title">1 · De quoi s’agit-il ?</h3>
+          <p className="fb-pick-help"><i className="fa-solid fa-hand-pointer" /> Cliquez sur la carte qui correspond le mieux à votre message.</p>
           <div className="fb-types" role="radiogroup" aria-label="Type de message">
             {CATEGORIES.map(c => (
               <button key={c.value} type="button" role="radio" aria-checked={category === c.value}
@@ -75,9 +77,12 @@ export default function FeedbackPage() {
                 <span className="fb-type-icon"><i className={`fa-solid ${c.icon}`} /></span>
                 <span className="fb-type-label">{c.label}</span>
                 <span className="fb-type-hint">{c.hint}</span>
+                <span className="fb-type-example">{c.example}</span>
+                <span className="fb-type-cta">{category === c.value ? <><i className="fa-solid fa-check" /> Choisi</> : <>Choisir <i className="fa-solid fa-arrow-right" /></>}</span>
               </button>
             ))}
           </div>
+          {!category && <p className="fb-pick-warn"><i className="fa-solid fa-circle-info" /> Choisissez un type pour pouvoir écrire et envoyer votre message.</p>}
 
           <h3 className="fb-section-title">2 · Votre message</h3>
           <div className="fb-sender">
@@ -97,9 +102,9 @@ export default function FeedbackPage() {
 
           <div className="fb-field">
             <label htmlFor="fb-message">Message <span className="req">*</span></label>
-            <textarea id="fb-message" className="fb-textarea" value={message} maxLength={MESSAGE_MAX}
+            <textarea id="fb-message" className="fb-textarea" disabled={!category} value={message} maxLength={MESSAGE_MAX}
               onChange={e => setMessage(e.target.value)}
-              placeholder="Décrivez votre demande ou votre souhait : ce que vous voulez faire, ce qui vous gêne, ce qui pourrait être mieux…" />
+              placeholder={category ? categoryOf(category).placeholder : 'Choisissez d’abord un type de message ci-dessus…'} />
             <div className={`fb-counter ${counterCls}`}>
               <span>{tooShort && len > 0 ? `Encore ${MESSAGE_MIN - len} caractère${MESSAGE_MIN - len > 1 ? 's' : ''} minimum` : `Minimum ${MESSAGE_MIN} caractères`}</span>
               <span className="fb-counter-bar"><span style={{ width: `${pct}%` }} /></span>
@@ -109,7 +114,7 @@ export default function FeedbackPage() {
 
           <div className="fb-actions">
             <span className="fb-hint"><i className="fa-regular fa-clock" /> Nous répondons dès que possible, vous serez notifié ici.</span>
-            <button className="fb-send" type="submit" disabled={sending || tooShort}>
+            <button className="fb-send" type="submit" disabled={sending || tooShort || !category}>
               {sending ? <><i className="fa-solid fa-spinner spin" /> Envoi…</> : <><i className="fa-solid fa-paper-plane" /> Envoyer le message</>}
             </button>
           </div>
