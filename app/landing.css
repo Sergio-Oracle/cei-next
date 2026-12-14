@@ -649,6 +649,8 @@ section h2 {
     font: inherit;
     font-size: 17px;
 }
+.contact-row-type { grid-template-columns: 1fr 1fr; }
+select.contact-input { appearance: auto; cursor: pointer; }
 .contact-input::placeholder { color: var(--gray-500); }
 .contact-input:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
 textarea.contact-input { resize: vertical; min-height: 140px; }
