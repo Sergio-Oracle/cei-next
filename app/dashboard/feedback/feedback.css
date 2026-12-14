@@ -97,3 +97,26 @@
   .fb-compose, .fb-history { padding: 18px; }
   .fb-sender-note { margin-left: 0; width: 100%; }
 }
+
+/* Captures d'écran jointes */
+.fb-drop { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 2px dashed var(--border); border-radius: var(--radius-md);
+  background: var(--background); color: var(--text-light); transition: var(--transition); }
+.fb-drop > i { font-size: 28px; color: var(--primary); }
+.fb-drop strong { color: var(--text); }
+.fb-drop.is-over { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.fb-drop kbd { font: inherit; font-size: 12.5px; padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); color: var(--text); }
+.fb-link { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: underline; }
+.fb-link:disabled { color: var(--text-muted); cursor: not-allowed; text-decoration: none; }
+.fb-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.fb-thumbs-new { margin-top: 14px; }
+.fb-thumb { width: 96px; height: 72px; padding: 0; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--border); background: var(--background);
+  display: grid; place-items: center; cursor: zoom-in; color: var(--text-muted); transition: var(--transition); }
+.fb-thumb:hover:not(:disabled) { border-color: var(--primary); box-shadow: var(--shadow-md); }
+.fb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fb-shot { position: relative; width: 120px; }
+.fb-shot img { width: 120px; height: 90px; object-fit: cover; display: block; border-radius: var(--radius); border: 1px solid var(--border); }
+.fb-shot-x { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--surface); cursor: pointer;
+  display: grid; place-items: center; font-size: 12px; color: #fff; background: var(--danger); }
+.fb-shot-name { display: block; margin-top: 4px; font-size: 12px; color: var(--text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-lightbox-img { max-width: 100%; max-height: 75vh; border-radius: var(--radius); }
+@media (max-width: 600px) { .fb-drop { flex-direction: column; text-align: center; } }

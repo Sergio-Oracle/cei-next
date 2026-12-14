@@ -1,13 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '@/lib/api'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { errMsg } from '@/lib/errors'
 import './feedback.css'
+import AttachmentGallery from '@/components/feedback/AttachmentGallery'
 import {
-  CATEGORIES, MESSAGE_MAX, MESSAGE_MIN, categoryOf, statusOf, ROLE_LABELS,
+  CATEGORIES, MESSAGE_MAX, MESSAGE_MIN, MAX_IMAGES, MAX_IMAGE_MB, categoryOf, statusOf, ROLE_LABELS,
   type FeedbackCategory, type FeedbackItem,
 } from '@/lib/feedback'
 
@@ -24,6 +25,9 @@ export default function FeedbackPage() {
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [mine, setMine] = useState<FeedbackItem[]>([])
+  const [shots, setShots] = useState<{ file: File; url: string }[]>([])
+  const [dragging, setDragging] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -37,15 +41,46 @@ export default function FeedbackPage() {
 
   const tooShort = message.trim().length < MESSAGE_MIN
 
+  const addFiles = useCallback((list: File[]) => {
+    const images = list.filter(f => f.type.startsWith('image/'))
+    if (list.length > images.length) error('Seules les images (PNG, JPEG, WebP) peuvent être jointes.')
+    setShots(prev => {
+      const next = [...prev]
+      for (const f of images) {
+        if (f.size > MAX_IMAGE_MB * 1024 * 1024) { error(`« ${f.name} » dépasse ${MAX_IMAGE_MB} Mo.`); continue }
+        if (next.length >= MAX_IMAGES) { error(`${MAX_IMAGES} images au maximum par message.`); break }
+        next.push({ file: f, url: URL.createObjectURL(f) })
+      }
+      return next
+    })
+  }, [error])
+  function removeShot(i: number) {
+    setShots(prev => { URL.revokeObjectURL(prev[i].url); return prev.filter((_, k) => k !== i) })
+  }
+  // coller une capture (Ctrl+V) n'importe où sur la page
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const files = Array.from(e.clipboardData?.files ?? []).filter(f => f.type.startsWith('image/'))
+      if (files.length) { e.preventDefault(); addFiles(files) }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [addFiles])
+
   async function send(e: React.FormEvent) {
     e.preventDefault()
     if (!category) { error('Choisissez d’abord le type de votre message.'); return }
     if (tooShort) { error(`Écrivez un message d'au moins ${MESSAGE_MIN} caractères.`); return }
     setSending(true)
     try {
-      await api.post('/api/feedback', { category, subject: subject.trim(), message: message.trim() })
+      const fd = new FormData()
+      fd.append('category', category); fd.append('subject', subject.trim()); fd.append('message', message.trim())
+      fd.append('page', window.location.pathname)
+      shots.forEach(s => fd.append('files', s.file, s.file.name))
+      await api.upload('/api/feedback', fd, 'POST', { timeoutMs: 60000 })
       success('Message envoyé. Merci, l’équipe le lira très prochainement.')
-      setSubject(''); setMessage(''); setCategory(null)
+      shots.forEach(s => URL.revokeObjectURL(s.url))
+      setShots([]); setSubject(''); setMessage(''); setCategory(null)
       load()
     } catch (err: unknown) { error(errMsg(err, "Le message n'a pas pu être envoyé")) }
     finally { setSending(false) }
@@ -112,6 +147,32 @@ export default function FeedbackPage() {
             </div>
           </div>
 
+          <div className="fb-field">
+            <label>Captures d’écran <span className="fb-hint">(facultatif · {MAX_IMAGES} images au maximum)</span></label>
+            <div className={`fb-drop${dragging ? ' is-over' : ''}`}
+              onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
+              onDrop={e => { e.preventDefault(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)) }}>
+              <i className="fa-regular fa-image" />
+              <div>
+                <strong>Glissez vos captures ici</strong>, collez-les avec <kbd>Ctrl</kbd> + <kbd>V</kbd>
+                <div className="fb-hint">ou <button type="button" className="fb-link" onClick={() => fileRef.current?.click()} disabled={shots.length >= MAX_IMAGES}>choisissez des images</button> (PNG, JPEG, WebP · {MAX_IMAGE_MB} Mo maximum chacune)</div>
+              </div>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden
+                onChange={e => { addFiles(Array.from(e.target.files ?? [])); e.target.value = '' }} />
+            </div>
+            {shots.length > 0 && (
+              <div className="fb-thumbs fb-thumbs-new">
+                {shots.map((sh, i) => (
+                  <div key={sh.url} className="fb-shot">
+                    <img src={sh.url} alt={sh.file.name} />
+                    <button type="button" className="fb-shot-x" onClick={() => removeShot(i)} aria-label={`Retirer ${sh.file.name}`}><i className="fa-solid fa-xmark" /></button>
+                    <span className="fb-shot-name">{sh.file.name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="fb-actions">
             <span className="fb-hint"><i className="fa-regular fa-clock" /> Nous répondons dès que possible, vous serez notifié ici.</span>
             <button className="fb-send" type="submit" disabled={sending || tooShort || !category}>
@@ -166,6 +227,7 @@ export default function FeedbackPage() {
                     </span>
                   </div>
                   <p className="fb-msg-text">{m.message}</p>
+                  <AttachmentGallery items={m.attachments} />
                   {m.response ? (
                     <div className="fb-reply">
                       <div className="fb-reply-head"><i className="fa-solid fa-circle-check" /> Réponse de l’équipe{m.responded_at ? ` · ${new Date(m.responded_at).toLocaleDateString('fr-FR')}` : ''}</div>

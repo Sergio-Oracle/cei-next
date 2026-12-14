@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from '@/lib/api'
 import { useToast } from '@/contexts/ToastContext'
 import Modal from '@/components/ui/Modal'
+import AttachmentGallery from '@/components/feedback/AttachmentGallery'
 import { errMsg } from '@/lib/errors'
 import {
   CATEGORIES, STATUSES, ROLE_LABELS, categoryOf, statusOf,
@@ -130,7 +131,7 @@ export default function AdminMessagesPage() {
                   </td>
                   <td><i className={`fa-solid ${categoryOf(m.category).icon}`} /> {categoryOf(m.category).label}</td>
                   <td style={{ maxWidth: 420 }}>
-                    <div style={{ fontWeight: m.read ? 400 : 700 }}>{m.subject || '—'}</div>
+                    <div style={{ fontWeight: m.read ? 400 : 700 }}>{m.subject || '—'}{m.attachments && m.attachments.length > 0 && <span style={{ marginLeft: 8, fontWeight: 400, fontSize: 13.5, color: 'var(--text-light)' }}><i className="fa-regular fa-image" /> {m.attachments.length}</span>}</div>
                     <div style={{ fontSize: 14.5, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.message}</div>
                     {m.response && (
                       <div style={{ fontSize: 13.5, marginTop: 4, color: 'var(--success, #16a34a)' }}>
@@ -184,6 +185,7 @@ export default function AdminMessagesPage() {
           <div className="form-group">
             <label>Message</label>
             <div style={{ padding: 12, background: 'var(--background)', borderRadius: 'var(--radius)', whiteSpace: 'pre-wrap' }}>{selected.message}</div>
+            <AttachmentGallery items={selected.attachments} />
           </div>
           <div className="form-group">
             <label>Statut</label>

@@ -2,6 +2,15 @@
 export type FeedbackCategory = 'suggestion' | 'demande' | 'probleme' | 'autre'
 export type FeedbackStatus = 'new' | 'in_progress' | 'done' | 'declined'
 
+export interface FeedbackAttachment {
+  id: number
+  name: string | null
+  size: number
+  content_type: string
+  width?: number | null
+  height?: number | null
+}
+
 export interface FeedbackItem {
   id: number
   created_at: string | null
@@ -11,6 +20,7 @@ export interface FeedbackItem {
   status: FeedbackStatus
   response: string | null
   responded_at: string | null
+  attachments?: FeedbackAttachment[]
   // champs réservés à l'administrateur
   name?: string
   email?: string | null
@@ -50,3 +60,5 @@ export const categoryOf = (v: string) => CATEGORIES.find(c => c.value === v) ?? 
 export const statusOf = (v: string) => STATUSES.find(s => s.value === v) ?? STATUSES[0]
 export const MESSAGE_MIN = 10
 export const MESSAGE_MAX = 3000
+export const MAX_IMAGES = 3
+export const MAX_IMAGE_MB = 8
