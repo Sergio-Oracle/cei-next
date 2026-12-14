@@ -6,8 +6,6 @@ import Link from 'next/link'
 import api from '@/lib/api'
 import PaperDetailModal from '@/components/papers/PaperDetailModal'
 import { useToast } from '@/contexts/ToastContext'
-import Modal from '@/components/ui/Modal'
-import type { RestitutionExample, ExampleLabel } from '@/types'
 import { useProgressive } from '@/lib/useProgressive'
 import ShowMore from '@/components/ui/ShowMore'
 import { errMsg } from '@/lib/errors'
@@ -40,9 +38,6 @@ export default function CorrectedPage() {
   const [detailPaper, setDetailPaper] = useState<CorrectedPaper | null>(null)
   const [publishBusy, setPublishBusy] = useState<number | null>(null)
   const [bulkPublishing, setBulkPublishing] = useState(false)
-  const [exampleModal, setExampleModal] = useState<CorrectedPaper | null>(null)
-  const [creatingExample, setCreatingExample] = useState(false)
-  const [createdExample, setCreatedExample] = useState<RestitutionExample | null>(null)
 
   useEffect(() => { loadData() }, [])
 
@@ -94,16 +89,6 @@ export default function CorrectedPage() {
       setPapers(prev => prev.map(p => p.type === 'paper' && ids.includes(p.id) ? { ...p, is_published: true } : p))
       toastOk(`${res.published} copie(s) publiée(s) — étudiants notifiés par email`)
     } catch { toastErr('Impossible de publier les copies sélectionnées') } finally { setBulkPublishing(false) }
-  }
-
-  async function createExample(paper: CorrectedPaper, label: ExampleLabel) {
-    setCreatingExample(true)
-    try {
-      const body = paper.type === 'online' ? { attempt_id: paper.attempt_id || paper.id, label } : { paper_id: paper.paper_id || paper.id, label }
-      const res = await api.aiPost<{ success: boolean; example: RestitutionExample }>('/api/restitution_examples', body)
-      setCreatedExample(res.example)
-      toastOk('Copie-exemple anonymisée — vérifiez-la avant de la publier au groupe')
-    } catch (e: unknown) { toastErr(errMsg(e) || "Impossible de créer l'exemple") } finally { setCreatingExample(false) }
   }
 
   function openDetail(paper: CorrectedPaper) {
@@ -297,13 +282,6 @@ export default function CorrectedPage() {
                             : <><i className="fas fa-file-pdf" style={{ fontSize: 13 }} />PDF</>
                           }
                         </button>
-                        {scoreNum != null && (
-                          <button onClick={() => setExampleModal(paper)}
-                            style={{ padding: '6px 11px', background: '#ccfbf1', color: '#0f766e', border: 'none', borderRadius: 7, fontWeight: 600, cursor: 'pointer', fontSize:14.5, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            title="Créer une copie-exemple anonymisée pour une restitution collective">
-                            <i className="fas fa-user-secret" style={{ fontSize: 13 }} />Exemple
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -337,61 +315,6 @@ export default function CorrectedPage() {
         )}
       </div>
 
-      {exampleModal && !createdExample && (
-        <Modal title="Créer une copie-exemple" onClose={() => !creatingExample && setExampleModal(null)} maxWidth={480}>
-          <p style={{ fontSize:16, color: 'var(--text-muted, #64748b)', marginBottom: 18 }}>
-            L&apos;IA va anonymiser le contenu de la copie de <b>{exampleModal.student_name}</b> (nom, prénom et toute mention identifiante retirés) pour un partage en séance de restitution. Vous pourrez relire et modifier le texte avant de le publier au groupe.
-          </p>
-          {creatingExample ? (
-            <div style={{ textAlign: 'center', padding: '20px 0' }}>
-              <i className="fas fa-spinner fa-spin" style={{ fontSize: 24, color: '#0f766e' }} />
-              <p style={{ marginTop: 10, fontSize:15.5, color: '#64748b' }}>Anonymisation en cours…</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button onClick={() => createExample(exampleModal, 'best')}
-                style={{ padding: '12px 16px', background: '#d1fae5', color: '#059669', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer', fontSize:17, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <i className="fas fa-star" />Meilleure copie
-              </button>
-              <button onClick={() => createExample(exampleModal, 'improve')}
-                style={{ padding: '12px 16px', background: '#fef3c7', color: '#b45309', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer', fontSize:17, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <i className="fas fa-arrow-trend-up" />Copie à améliorer
-              </button>
-            </div>
-          )}
-        </Modal>
-      )}
-
-      {createdExample && (
-        <Modal title="Copie-exemple anonymisée — brouillon" onClose={() => { setCreatedExample(null); setExampleModal(null) }} maxWidth={620}>
-          <div style={{ padding: '10px 14px', background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 8, fontSize:15, color: '#92400e', marginBottom: 16, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-            <i className="fas fa-eye-slash" style={{ marginTop: 1 }} />
-            <span>Encore invisible aux étudiants. Relisez le texte anonymisé ci-dessous, puis publiez-le depuis la page <b>Restitution</b>.</span>
-          </div>
-          <div style={{ fontSize:14.5, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 6 }}>Copie anonymisée</div>
-          <div style={{ padding: 14, background: '#f8fafc', borderRadius: 8, fontSize:15.5, lineHeight: 1.7, whiteSpace: 'pre-wrap', maxHeight: 220, overflowY: 'auto', marginBottom: 14, border: '1px solid #e2e8f0' }}>
-            {createdExample.anonymized_content}
-          </div>
-          {createdExample.anonymized_feedback && (
-            <>
-              <div style={{ fontSize:14.5, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 6 }}>Feedback anonymisé</div>
-              <div style={{ padding: 14, background: '#f8fafc', borderRadius: 8, fontSize:15.5, lineHeight: 1.7, whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto', marginBottom: 14, border: '1px solid #e2e8f0' }}>
-                {createdExample.anonymized_feedback}
-              </div>
-            </>
-          )}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button onClick={() => { setCreatedExample(null); setExampleModal(null) }}
-              style={{ padding: '9px 16px', background: '#f1f5f9', color: '#475569', border: 'none', borderRadius: 8, fontWeight: 600, cursor: 'pointer', fontSize:15.5 }}>
-              Fermer
-            </button>
-            <Link href="/dashboard/professor/restitution"
-              style={{ padding: '9px 16px', background: '#0f766e', color: 'white', borderRadius: 8, fontWeight: 700, cursor: 'pointer', fontSize:15.5, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <i className="fas fa-people-group" />Aller relire et publier
-            </Link>
-          </div>
-        </Modal>
-      )}
       {detailPaper && (
         <PaperDetailModal
           paperId={detailPaper.paper_id || detailPaper.id}

@@ -215,27 +215,6 @@ export interface Reclamation {
   updated_at?: string
 }
 
-// ── Restitution (copies-exemples anonymisées) ──────────────────────────────────
-export type ExampleLabel = 'best' | 'improve'
-
-export interface RestitutionExample {
-  id: number
-  paper_id?: number
-  attempt_id?: number
-  subject_id?: number
-  subject_title?: string
-  label: ExampleLabel
-  anonymized_content: string
-  anonymized_feedback?: string
-  score?: number
-  max_score?: number
-  is_published: boolean
-  created_by_id: number
-  creator_name?: string
-  created_at: string
-  published_at?: string
-}
-
 // ── Transcripts ───────────────────────────────────────────────────────────────
 export interface GradeTranscript {
   id: number
