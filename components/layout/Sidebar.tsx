@@ -45,12 +45,13 @@ const adminNav: NavEntry[] = [
   { label: 'Banque questions',    href: '/dashboard/admin/questions',      icon: 'fa-database' },
   { label: 'Analytique',          href: '/dashboard/admin/analytics',      icon: 'fa-chart-bar' },
   { label: 'Sécurité',            href: '/dashboard/admin/security',       icon: 'fa-shield-alt' },
+  { label: 'Messages reçus',      href: '/dashboard/admin/messages',       icon: 'fa-inbox' },
 ]
 
 // Responsable d'examen : tout l'espace administrateur, y compris Utilisateurs (depuis le 06/12/2026) :
 // le serveur lui interdit seulement de toucher à un compte administrateur (enrôler, modifier, supprimer).
 // Moodle et Moteur RAG (configuration de la plateforme) restent réservés à l'administrateur.
-const ADMIN_ONLY_HREFS = ['/dashboard/admin/moodle', '/dashboard/admin/rag']
+const ADMIN_ONLY_HREFS = ['/dashboard/admin/moodle', '/dashboard/admin/rag', '/dashboard/admin/messages']
 const managerNav: NavEntry[] = [
   ...adminNav.filter(e => !('href' in e) || !ADMIN_ONLY_HREFS.includes(e.href)),
   // Le responsable d'examen peut aussi tout faire à la place d'un enseignant qui n'a pas le temps (voir le guide).
@@ -62,6 +63,7 @@ const managerNav: NavEntry[] = [
   { label: 'Notifications',             href: '/dashboard/professor/notifications',     icon: 'fa-bell' },
   { divider: 'Aide' },
   { label: 'Guide Responsable',         href: '/guide-responsable-examen',              icon: 'fa-book-open' },
+  { label: 'Écrire à l\'équipe',  href: '/dashboard/feedback', icon: 'fa-envelope-open-text' },
 ]
 
 const professorNav: NavEntry[] = [
@@ -89,10 +91,14 @@ const professorNav: NavEntry[] = [
   { label: 'Réclamations',         href: '/dashboard/professor/reclamations',   icon: 'fa-exclamation-triangle' },
   { label: 'Sécurité',             href: '/dashboard/professor/security',       icon: 'fa-shield-alt' },
   { label: 'Notifications',        href: '/dashboard/professor/notifications',  icon: 'fa-bell' },
+  { divider: 'Aide' },
+  { label: 'Écrire à l\'équipe',  href: '/dashboard/feedback', icon: 'fa-envelope-open-text' },
 ]
 
 const superviseurNav: NavEntry[] = [
   { label: 'Dashboard',    href: '/dashboard/superviseur', icon: 'fa-user-shield', exact: true },
+  { divider: 'Aide' },
+  { label: 'Écrire à l\'équipe',  href: '/dashboard/feedback', icon: 'fa-envelope-open-text' },
 ]
 
 const surveillantNav: NavEntry[] = [
@@ -100,6 +106,8 @@ const surveillantNav: NavEntry[] = [
   { divider: 'Surveillance' },
   { label: 'Mes Examens',  href: '/dashboard/surveillant/exams',    icon: 'fa-clipboard-list' },
   { label: 'Calendrier',   href: '/dashboard/surveillant/calendar', icon: 'fa-calendar-alt' },
+  { divider: 'Aide' },
+  { label: 'Écrire à l\'équipe',  href: '/dashboard/feedback', icon: 'fa-envelope-open-text' },
 ]
 
 const studentNav: NavEntry[] = [
@@ -114,6 +122,7 @@ const studentNav: NavEntry[] = [
   { label: 'Mes Réclamations',     href: '/dashboard/student/reclamations',   icon: 'fa-exclamation-circle' },
   { divider: 'Aide' },
   { label: 'Aide',                 href: '/dashboard/student/aide',           icon: 'fa-question-circle' },
+  { label: 'Écrire à l\'équipe',  href: '/dashboard/feedback', icon: 'fa-envelope-open-text' },
 ]
 
 function NavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
