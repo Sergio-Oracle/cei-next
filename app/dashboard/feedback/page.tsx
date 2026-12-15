@@ -30,13 +30,18 @@ export default function FeedbackPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(true)
 
+  const [total, setTotal] = useState(0)
+  const [hPage, setHPage] = useState(1)
+  const [hPer, setHPer] = useState(5)
+  const [deleting, setDeleting] = useState<number | null>(null)
+
   const load = useCallback(async () => {
     try {
-      const res = await api.get<{ items: FeedbackItem[] }>('/api/feedback/mine')
-      setMine(res.items ?? [])
+      const res = await api.get<{ items: FeedbackItem[]; total: number }>(`/api/feedback/mine?page=${hPage}&per_page=${hPer}`)
+      setMine(res.items ?? []); setTotal(res.total ?? 0)
     } catch { /* la liste est un confort : l'envoi reste possible */ }
     finally { setLoading(false) }
-  }, [])
+  }, [hPage, hPer])
   useEffect(() => { load() }, [load])
 
   const tooShort = message.trim().length < MESSAGE_MIN
@@ -81,10 +86,24 @@ export default function FeedbackPage() {
       success('Message envoyé. Merci, l’équipe le lira très prochainement.')
       shots.forEach(s => URL.revokeObjectURL(s.url))
       setShots([]); setSubject(''); setMessage(''); setCategory(null)
-      load()
+      if (hPage !== 1) setHPage(1); else load()
     } catch (err: unknown) { error(errMsg(err, "Le message n'a pas pu être envoyé")) }
     finally { setSending(false) }
   }
+
+  async function removeMine(m: FeedbackItem) {
+    if (!window.confirm('Supprimer ce message ? Il disparaîtra aussi de la boîte de l’équipe, avec ses images.')) return
+    setDeleting(m.id)
+    try {
+      await api.delete(`/api/feedback/${m.id}`)
+      success('Message supprimé')
+      if (mine.length === 1 && hPage > 1) setHPage(hPage - 1); else load()
+    } catch (err: unknown) { error(errMsg(err, 'Suppression impossible')) }
+    finally { setDeleting(null) }
+  }
+  const hPages = Math.max(1, Math.ceil(total / hPer))
+  // une page devenue vide (suppression ailleurs) : retour à la dernière page existante
+  useEffect(() => { if (!loading && total > 0 && hPage > hPages) setHPage(hPages) }, [loading, total, hPage, hPages])
 
   const len = message.trim().length
   const pct = Math.min(100, Math.round((len / MESSAGE_MAX) * 100))
@@ -204,7 +223,7 @@ export default function FeedbackPage() {
       <div className="fb-card fb-history">
         <div className="fb-history-head">
           <h3><i className="fa-regular fa-comments" style={{ marginRight: 10, color: 'var(--primary)' }} />Mes messages</h3>
-          {!loading && mine.length > 0 && <span className="fb-count">{mine.length} message{mine.length > 1 ? 's' : ''}</span>}
+          {!loading && total > 0 && <span className="fb-count">{total} message{total > 1 ? 's' : ''}</span>}
         </div>
         {loading ? (
           <p><i className="fa-solid fa-spinner spin" /> Chargement…</p>
@@ -224,6 +243,9 @@ export default function FeedbackPage() {
                     <span className="fb-msg-meta">
                       <StatusBadge status={m.status} />
                       {m.created_at ? new Date(m.created_at).toLocaleDateString('fr-FR') : ''}
+                      <button type="button" className="fb-del" onClick={() => removeMine(m)} disabled={deleting === m.id} title="Supprimer ce message" aria-label="Supprimer ce message">
+                        {deleting === m.id ? <i className="fa-solid fa-spinner spin" /> : <i className="fa-regular fa-trash-can" />}
+                      </button>
                     </span>
                   </div>
                   <p className="fb-msg-text">{m.message}</p>
@@ -239,6 +261,23 @@ export default function FeedbackPage() {
                 </div>
               </article>
             ))}
+          </div>
+        )}
+        {total > 0 && (total > 5 || hPage > 1) && (
+          <div className="fb-pager">
+            <label>
+              Afficher
+              <select className="fb-per" value={hPer} onChange={e => { setHPer(Number(e.target.value)); setHPage(1) }} aria-label="Messages par page">
+                {[5, 10, 20, 50].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+              par page
+            </label>
+            <span className="fb-hint">{(hPage - 1) * hPer + 1}–{Math.min(hPage * hPer, total)} sur {total}</span>
+            <div className="fb-pager-nav">
+              <button type="button" className="fb-pg" disabled={hPage <= 1} onClick={() => setHPage(hPage - 1)}><i className="fa-solid fa-chevron-left" /> Précédent</button>
+              <span>Page {hPage} / {hPages}</span>
+              <button type="button" className="fb-pg" disabled={hPage >= hPages} onClick={() => setHPage(hPage + 1)}>Suivant <i className="fa-solid fa-chevron-right" /></button>
+            </div>
           </div>
         )}
       </div>

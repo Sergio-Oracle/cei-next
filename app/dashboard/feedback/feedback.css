@@ -120,3 +120,16 @@
 .fb-shot-name { display: block; margin-top: 4px; font-size: 12px; color: var(--text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fb-lightbox-img { max-width: 100%; max-height: 75vh; border-radius: var(--radius); }
 @media (max-width: 600px) { .fb-drop { flex-direction: column; text-align: center; } }
+
+/* Suppression + pagination de « Mes messages » */
+.fb-del { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-light); cursor: pointer; transition: var(--transition); }
+.fb-del:hover:not(:disabled) { color: #fff; background: var(--danger); border-color: var(--danger); }
+.fb-del:disabled { opacity: .6; cursor: wait; }
+.fb-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.fb-pager label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.fb-per { padding: 6px 10px; font: inherit; color: var(--text); background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius); }
+.fb-pager-nav { display: flex; align-items: center; gap: 10px; }
+.fb-pg { padding: 7px 14px; font: inherit; font-weight: 600; color: var(--text); background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: var(--transition); }
+.fb-pg:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.fb-pg:disabled { opacity: .45; cursor: not-allowed; }
