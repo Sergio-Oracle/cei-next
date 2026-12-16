@@ -10,12 +10,12 @@ import { errMsg } from '@/lib/errors'
 
 /* ── Couleurs & icônes par rôle ─────────────────────────────────────────── */
 const ROLE_META: Record<string, { label: string; plural: string; color: string; bg: string; icon: string }> = {
-  admin:       { label: 'Admin',        plural: 'Administrateurs', color: '#eab308', bg: '#fef9c3', icon: 'fa-crown' },
-  responsable_examen: { label: "Responsable d'examen", plural: "Responsables d'examen", color: '#0d9488', bg: '#ccfbf1', icon: 'fa-user-gear' },
-  professor:   { label: 'Professeur',   plural: 'Professeurs',     color: '#10b981', bg: '#d1fae5', icon: 'fa-chalkboard-teacher' },
-  superviseur: { label: 'Superviseur',  plural: 'Superviseurs',    color: '#0891b2', bg: '#cffafe', icon: 'fa-user-shield' },
-  surveillant: { label: 'Surveillant',  plural: 'Surveillants',    color: '#f59e0b', bg: '#fef3c7', icon: 'fa-eye' },
-  student:     { label: 'Étudiant',     plural: 'Étudiants',       color: '#3b82f6', bg: '#dbeafe', icon: 'fa-graduation-cap' },
+  admin:       { label: 'Admin',        plural: 'Administrateurs', color: 'var(--primary-dark)', bg: 'rgba(59,130,246,.12)', icon: 'fa-crown' },
+  responsable_examen: { label: "Responsable d'examen", plural: "Responsables d'examen", color: 'var(--primary-dark)', bg: 'rgba(59,130,246,.12)', icon: 'fa-user-gear' },
+  professor:   { label: 'Professeur',   plural: 'Professeurs',     color: 'var(--primary-dark)', bg: 'rgba(59,130,246,.12)', icon: 'fa-chalkboard-teacher' },
+  superviseur: { label: 'Superviseur',  plural: 'Superviseurs',    color: 'var(--primary-dark)', bg: 'rgba(59,130,246,.12)', icon: 'fa-user-shield' },
+  surveillant: { label: 'Surveillant',  plural: 'Surveillants',    color: 'var(--primary-dark)', bg: 'rgba(59,130,246,.12)', icon: 'fa-eye' },
+  student:     { label: 'Étudiant',     plural: 'Étudiants',       color: 'var(--primary-dark)', bg: 'rgba(59,130,246,.12)', icon: 'fa-graduation-cap' },
 }
 
 const SECTION_ORDER = ['admin', 'responsable_examen', 'professor', 'superviseur', 'surveillant', 'student']
@@ -327,19 +327,19 @@ export default function AdminUsersPage() {
         </div>
         {!readOnly && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button onClick={() => openCreate('student')} style={btnStyle('#10b981')}>
+          <button onClick={() => openCreate('student')} style={btnStyle('#3b82f6')}>
             <i className="fas fa-graduation-cap" /> Étudiant
           </button>
           <button onClick={() => openCreate('professor')} style={btnStyle('#3b82f6')}>
             <i className="fas fa-chalkboard-teacher" /> Professeur
           </button>
-          <button onClick={() => openCreate('surveillant')} style={btnStyle('#f59e0b')}>
+          <button onClick={() => openCreate('surveillant')} style={btnStyle('#3b82f6')}>
             <i className="fas fa-eye" /> Surveillant
           </button>
-          <button onClick={() => openCreate('responsable_examen')} style={btnStyle('#0d9488')}>
+          <button onClick={() => openCreate('responsable_examen')} style={btnStyle('#3b82f6')}>
             <i className="fas fa-user-gear" /> Responsable d&apos;examen
           </button>
-          <button onClick={() => openCreate('superviseur')} style={btnStyle('#0891b2')}>
+          <button onClick={() => openCreate('superviseur')} style={btnStyle('#3b82f6')}>
             <i className="fas fa-user-shield" /> Superviseur
           </button>
           <button
@@ -435,7 +435,7 @@ export default function AdminUsersPage() {
               {isStudent && !showPoleColumnStyle && (
                 <td style={{ fontSize:15.5 }}>
                   {u.pole_code
-                    ? <span title={u.pole_name} style={{ background: '#f0fdfa', color: '#0d9488', border: '1px solid #99f6e4', borderRadius: 99, padding: '2px 9px', fontSize:13, fontWeight: 700 }}>{u.pole_code}</span>
+                    ? <span title={u.pole_name} style={{ background: 'rgba(59,130,246,.10)', color: 'var(--primary-dark)', border: '1px solid rgba(59,130,246,.30)', borderRadius: 99, padding: '2px 9px', fontSize:13, fontWeight: 700 }}>{u.pole_code}</span>
                     : <span style={{ color: 'var(--text-muted)' }}>—</span>}
                 </td>
               )}
@@ -467,7 +467,7 @@ export default function AdminUsersPage() {
                   {role !== 'admin' && (
                     <button onClick={() => handleToggleActive(u.id, u.full_name, u.is_active)} disabled={togglingActive === u.id}
                       title={u.is_active ? 'Désactiver ce compte' : 'Réactiver ce compte'}
-                      style={{ width: 30, height: 30, borderRadius: 7, border: u.is_active ? '1px solid #fde68a' : '1px solid #a7f3d0', background: u.is_active ? '#fffbeb' : '#ecfdf5', cursor: 'pointer', color: u.is_active ? '#d97706' : '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      style={{ width: 30, height: 30, borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', color: 'var(--text-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <i className={`fas ${togglingActive === u.id ? 'fa-spinner fa-spin' : u.is_active ? 'fa-lock' : 'fa-lock-open'}`} style={{ fontSize: 13 }} />
                     </button>
                   )}
@@ -518,10 +518,10 @@ export default function AdminUsersPage() {
                       const pl = poleLists[col.key] || emptyList()
                       return (
                         <div key={col.key} style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden', minWidth: 320 }}>
-                          <div style={{ padding: '10px 14px', background: '#f0fdfa', borderBottom: '1px solid #99f6e4', display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <i className="fas fa-sitemap" style={{ color: '#0d9488', fontSize: 16 }} />
-                            <span style={{ fontWeight: 700, fontSize:15.5, color: '#0d9488' }}>{col.name}</span>
-                            <span style={{ marginLeft: 'auto', fontSize:14.5, fontWeight: 700, color: '#0d9488', background: '#ccfbf1', padding: '2px 8px', borderRadius: 20 }}>{pl.total}</span>
+                          <div style={{ padding: '10px 14px', background: 'rgba(59,130,246,.08)', borderBottom: '1px solid rgba(59,130,246,.25)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <i className="fas fa-sitemap" style={{ color: 'var(--primary-dark)', fontSize: 16 }} />
+                            <span style={{ fontWeight: 700, fontSize:15.5, color: 'var(--primary-dark)' }}>{col.name}</span>
+                            <span style={{ marginLeft: 'auto', fontSize:14.5, fontWeight: 700, color: 'var(--primary-dark)', background: 'rgba(59,130,246,.12)', padding: '2px 8px', borderRadius: 20 }}>{pl.total}</span>
                           </div>
                           <div className="table-responsive" style={{ position: 'relative', minHeight: 60 }}>
                             {pl.loading && (
@@ -771,7 +771,7 @@ export default function AdminUsersPage() {
           {/* Bouton télécharger template */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 18 }}>
             <button onClick={downloadCsvTemplate}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 18px', borderRadius: 8, border: 'none', background: '#06b6d4', color: 'white', cursor: 'pointer', fontSize:15.5, fontWeight: 600 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 18px', borderRadius: 8, border: 'none', background: '#3b82f6', color: 'white', cursor: 'pointer', fontSize:15.5, fontWeight: 600 }}>
               <i className="fas fa-download" /> Télécharger Template CSV
             </button>
             <button onClick={() => setShowCodesRef(v => !v)}
@@ -861,7 +861,7 @@ export default function AdminUsersPage() {
 
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={handleImport} disabled={importing || !csvFile}
-              style={{ padding: '9px 22px', borderRadius: 8, border: 'none', background: '#10b981', color: 'white', cursor: 'pointer', fontSize:17, fontWeight: 600, opacity: !csvFile ? .5 : 1 }}>
+              style={{ padding: '9px 22px', borderRadius: 8, border: 'none', background: '#3b82f6', color: 'white', cursor: 'pointer', fontSize:17, fontWeight: 600, opacity: !csvFile ? .5 : 1 }}>
               <i className={`fas ${importing ? 'fa-spinner fa-spin' : 'fa-upload'}`} style={{ marginRight: 6 }} />
               {importing ? 'Import en cours…' : 'Importer'}
             </button>
