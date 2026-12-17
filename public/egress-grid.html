@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en" translate="no">  <!-- lang="en" : le Chrome de l'egress est en anglais ; une page déclarée « fr » y déclenchait la bulle « Translate » filmée dans la vidéo -->
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="google" content="notranslate">
+<title>Grille d'enregistrement</title>
+<!--
+  Modèle d'enregistrement LiveKit Egress (RoomComposite, custom_base_url) : l'egress ouvre cette page dans un
+  Chrome sans interface, y passe ?url=<LiveKit>&token=<jeton enregistreur>&layout=<configuration>, et filme la page.
+  Page statique volontairement : aucun script du site (pas d'authentification, pas de service worker, pas de traduction).
+
+  layout = base64url(JSON) : { k: 'cam'|'screen', t: titre, i: partie, n: nombre de parties,
+                               s: [[identité LiveKit, nom affiché], ...] }
+  Chaque étudiant garde SA case pendant tout l'enregistrement (position fixe, nom incrusté, heure incrustée).
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1220; color: #fff; overflow: hidden;
+               font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+  #bar { flex: 0 0 44px; display: flex; align-items: center; justify-content: space-between;
+         padding: 0 16px; background: #0f1b33; border-bottom: 2px solid #1d4ed8; font-size: 20px; }
+  #bar .t { font-weight: 700; letter-spacing: .2px; }
+  #bar .c { font-variant-numeric: tabular-nums; color: #93c5fd; }
+  #grid { flex: 1 1 auto; display: grid; gap: 3px; padding: 3px; min-height: 0; }
+  .tile { position: relative; background: #000; overflow: hidden; border-radius: 4px; min-width: 0; min-height: 0; }
+  .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .tile .ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+              justify-content: center; color: #64748b; font-size: 15px; text-align: center; padding: 6px; }
+  .tile .ph b { color: #94a3b8; font-size: 17px; margin-bottom: 4px; }
+  .tile.live .ph { display: none; }
+  .tile .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 8px; font-size: 16px; font-weight: 600;
+              background: rgba(0,0,0,.65); white-space: nowrap;
+              overflow: hidden; text-overflow: ellipsis; }
+  .tile .no { position: absolute; left: 6px; top: 4px; font-size: 13px; padding: 1px 6px; border-radius: 9px;
+              background: rgba(15,27,51,.85); color: #93c5fd; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar"><span class="t" id="title"></span><span class="c" id="clock"></span></div>
+  <div id="grid"></div>
+</div>
+<script src="/vendor/livekit-client.umd.js"></script>
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  var wsUrl = q.get('url'), token = q.get('token'), layout = q.get('layout') || '';
+
+  function decodeCfg(s) {
+    try {
+      s = s.replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      return JSON.parse(decodeURIComponent(escape(atob(s))));
+    } catch (e) { return null; }
+  }
+  var cfg = decodeCfg(layout) || { k: 'cam', t: 'Grille', i: 1, n: 1, s: [] };
+  /* L'egress donne ws://127.0.0.1:7880 (réseau local du serveur d'enregistrement). Or cette page est servie en HTTPS depuis
+     Internet : Chrome (≥ 142) n'autorise pas une page publique à joindre le réseau local sans permission, et personne
+     ne peut répondre dans un Chrome sans interface → la connexion reste suspendue et l'egress abandonne (« Start signal
+     not received »). On se connecte donc à l'adresse PUBLIQUE de LiveKit (cfg.u), avec le même jeton. */
+  if (cfg.u) wsUrl = cfg.u;
+  var kind = cfg.k === 'screen' ? 'screen' : 'cam';
+  var wanted = cfg.s || [];
+
+  document.getElementById('title').textContent =
+    (cfg.t || 'Grille') + ' — ' + (kind === 'screen' ? 'écrans' : 'caméras') +
+    (cfg.n > 1 ? ' — grille ' + cfg.i + '/' + cfg.n : '');
+
+  /* Heure incrustée (fuseau du centre d'examen) : preuve datée directement dans la vidéo. */
+  function tick() {
+    try {
+      document.getElementById('clock').textContent = new Date().toLocaleString('fr-FR', {
+        timeZone: 'Africa/Dakar', day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (e) { document.getElementById('clock').textContent = new Date().toISOString(); }
+  }
+  tick(); setInterval(tick, 1000);
+
+  /* Cases : positions fixes, colonnes = ceil(sqrt(n)) pour rester proche du 16:9 */
+  var n = wanted.length || 1;
+  var cols = Math.max(1, Math.ceil(Math.sqrt(n)));
+  var rows = Math.ceil(n / cols);
+  var grid = document.getElementById('grid');
+  grid.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
+  grid.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
+
+  var tiles = {};   // identité -> { el, video, ph, label }
+  wanted.forEach(function (pair, idx) {
+    var id = pair[0], name = pair[1] || id;
+    var el = document.createElement('div'); el.className = 'tile';
+    var v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true;
+    var ph = document.createElement('div'); ph.className = 'ph';
+    ph.innerHTML = '<b></b><span></span>';
+    ph.firstChild.textContent = name; ph.lastChild.textContent = 'hors ligne';
+    var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name;
+    var no = document.createElement('div'); no.className = 'no'; no.textContent = String(idx + 1);
+    el.appendChild(v); el.appendChild(ph); el.appendChild(nm); el.appendChild(no);
+    grid.appendChild(el);
+    tiles[id] = { el: el, video: v, ph: ph.lastChild, vtrack: null };
+  });
+
+  function setLive(t, live, why) {
+    t.el.classList.toggle('live', !!live);
+    if (!live && why) t.ph.textContent = why;
+  }
+
+  var room = null, started = false;
+
+  function isWantedVideo(pub) {
+    if (pub.kind !== 'video') return false;
+    var screen = pub.source === 'screen_share';
+    return kind === 'screen' ? screen : !screen;
+  }
+  function isWantedAudio(pub) { return kind === 'cam' && pub.kind === 'audio'; }
+
+  function refresh(p) {
+    var t = tiles[p.identity]; if (!t) return;
+    var pubs = [];
+    p.trackPublications.forEach(function (pub) { pubs.push(pub); });
+    var hasVideo = false;
+    pubs.forEach(function (pub) {
+      if (isWantedVideo(pub) || isWantedAudio(pub)) {
+        if (!pub.isSubscribed) { try { pub.setSubscribed(true); } catch (e) {} }
+        if (pub.kind === 'video') {
+          hasVideo = true;
+          try { if (kind === 'cam') pub.setVideoQuality(LivekitClient.VideoQuality.MEDIUM); } catch (e) {}
+        }
+      }
+    });
+    if (!hasVideo) setLive(t, false, kind === 'screen' ? 'écran non partagé' : 'caméra non active');
+  }
+  function refreshAll() { if (room) room.remoteParticipants.forEach(refresh); }
+
+  function connect() {
+    if (!wsUrl || !token) {
+      var info = document.createElement('div');
+      info.style.cssText = 'grid-column:1/-1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#94a3b8;font-size:18px;line-height:1.5';
+      info.textContent = "Modèle d'enregistrement en grille du Centre d'Examen Intelligent. Cette page est ouverte automatiquement " +
+        "par le serveur d'enregistrement (REC Groupe / REC Salle) ; elle n'affiche rien sans le jeton qu'il lui fournit.";
+      grid.innerHTML = ''; grid.style.display = 'flex'; grid.appendChild(info);
+      console.log('END_RECORDING'); return;
+    }
+    room = new LivekitClient.Room({ adaptiveStream: false, dynacast: false });
+    room
+      .on(LivekitClient.RoomEvent.ParticipantConnected, refresh)
+      .on(LivekitClient.RoomEvent.TrackPublished, function (pub, p) { refresh(p); })
+      .on(LivekitClient.RoomEvent.TrackSubscribed, function (track, pub, p) {
+        var t = tiles[p.identity]; if (!t) return;
+        if (track.kind === 'video' && isWantedVideo(pub)) {
+          track.attach(t.video); t.vtrack = track; setLive(t, !pub.isMuted);
+        } else if (track.kind === 'audio' && isWantedAudio(pub)) {
+          var a = track.attach(); a.style.display = 'none'; document.body.appendChild(a);
+        }
+      })
+      .on(LivekitClient.RoomEvent.TrackUnsubscribed, function (track, pub, p) {
+        var t = tiles[p.identity]; if (!t) return;
+        if (track.kind === 'video') { track.detach(t.video); t.vtrack = null; setLive(t, false, 'caméra non active'); }
+        else track.detach().forEach(function (e) { e.remove(); });
+      })
+      .on(LivekitClient.RoomEvent.TrackMuted, function (pub, p) {
+        var t = tiles[p.identity]; if (t && pub.kind === 'video' && isWantedVideo(pub)) setLive(t, false, 'caméra coupée');
+      })
+      .on(LivekitClient.RoomEvent.TrackUnmuted, function (pub, p) {
+        var t = tiles[p.identity]; if (t && pub.kind === 'video' && isWantedVideo(pub)) setLive(t, true);
+      })
+      .on(LivekitClient.RoomEvent.ParticipantDisconnected, function (p) {
+        var t = tiles[p.identity]; if (t) setLive(t, false, 'hors ligne');
+      })
+      .on(LivekitClient.RoomEvent.Disconnected, function () { console.log('END_RECORDING'); });
+
+    room.connect(wsUrl, token, { autoSubscribe: false }).then(function () {
+      refreshAll();
+      setInterval(refreshAll, 3000);          // filet : abonnements manquants / reconnexions
+      /* On ne donne le top départ qu'une fois les flux affichés (max 12 s) : sinon la vidéo débute avec des cases vides,
+         le temps que les abonnements arrivent. */
+      var t0 = Date.now();
+      (function waitReady() {
+        var pending = 0;
+        room.remoteParticipants.forEach(function (p) {
+          var t = tiles[p.identity]; if (!t || t.el.classList.contains('live')) return;
+          p.trackPublications.forEach(function (pub) { if (isWantedVideo(pub) && !pub.isMuted) pending++; });
+        });
+        if (started) return;
+        if ((pending === 0 && Date.now() - t0 > 2500) || Date.now() - t0 > 12000) {
+          started = true; console.log('START_RECORDING');
+        } else setTimeout(waitReady, 500);
+      })();
+    }).catch(function (e) {
+      console.error('connexion impossible', e && e.message);
+      console.log('END_RECORDING');
+    });
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

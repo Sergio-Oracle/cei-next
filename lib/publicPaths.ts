@@ -24,6 +24,10 @@ export const PUBLIC_PATHS = new Set([
   '/telecharger-client',
   // Test du poste (caméra, micro, partage d'écran, connexion) avant un examen : avant même la connexion
   '/test-poste',
+  // Modèle filmé par LiveKit Egress pour les enregistrements en grille (REC Groupe / REC Salle) : ouvert par le Chrome
+  // du serveur d'enregistrement, qui n'a aucune session. Page statique sans donnée : la connexion à la salle se fait
+  // avec le jeton à usage limité que LiveKit lui fournit (public/egress-grid.html).
+  '/egress-grid.html',
 ])
 
 // Préfixes publics (assets, guide public, etc.)

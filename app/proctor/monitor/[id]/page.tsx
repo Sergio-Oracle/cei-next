@@ -1092,6 +1092,20 @@ export default function ProctorMonitorPage() {
     } catch (e: unknown) { toastErr(micHelp(e as { name?: string })) }
   }
 
+  /* Au chargement : retrouver un REC Groupe / REC Salle déjà en cours (page rechargée, autre onglet) */
+  useEffect(() => {
+    const role = data?.my_role
+    if (!role) return
+    const endpoint = role === 'surveillant' ? `/api/online_exams/${id}/group_recording` : `/api/online_exams/${id}/room_recording`
+    let off = false
+    api.post(endpoint, { action: 'status' }).then((res: any) => {
+      if (off || !res?.known) return
+      roomEgressRef.current = res.egress_id ?? null
+      setRecording(!!res.recording)
+    }).catch(() => {})
+    return () => { off = true }
+  }, [id, data?.my_role])
+
   async function toggleGroupRec() {
     const role = data?.my_role || 'professor'
     const isSurv = role === 'surveillant'
@@ -1102,7 +1116,11 @@ export default function ProctorMonitorPage() {
       if (!recording) {
         const res: any = await api.post(endpoint, { action: 'start' })
         roomEgressRef.current = res?.egress_id ?? null
-        setRecording(true); success(isSurv ? 'REC Groupe démarré' : 'REC Salle démarrée')
+        setRecording(true)
+        const g = Number(res?.grids || 0), n = Number(res?.students || 0)
+        success(`${isSurv ? 'REC Groupe' : 'REC Salle'} démarré en grille — ${n} étudiant(s), ${g} vidéo(s)`)
+        // Capacité partielle : on le dit tout de suite plutôt que de laisser croire que tout est filmé.
+        if (res?.partial) warning(`${res?.errors || 0} grille(s) n'ont pas pu démarrer (capacité d'enregistrement atteinte). Les autres sont bien enregistrées.`)
       } else {
         await api.post(endpoint, { action: 'stop', egress_id: roomEgressRef.current })
         roomEgressRef.current = null
@@ -2620,6 +2638,8 @@ export default function ProctorMonitorPage() {
       {recModal && (() => {
         const REC_TYPE: Record<string, { icon: string; color: string; label: string }> = {
           'individuel':    { icon: 'fa-video',    color: '#60a5fa', label: 'REC individuel' },
+          'grille-caméras': { icon: 'fa-table-cells', color: '#60a5fa', label: 'Grille caméras' },
+          'grille-écrans':  { icon: 'fa-table-cells-large', color: '#60a5fa', label: 'Grille écrans' },
           'groupe-caméra': { icon: 'fa-users',    color: '#f59e0b', label: 'REC groupe — caméra' },
           'groupe-écran':  { icon: 'fa-desktop',  color: '#06b6d4', label: 'REC groupe — écran' },
           'salle':         { icon: 'fa-building', color: '#10b981', label: 'Enreg. salle' },
