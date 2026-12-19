@@ -182,6 +182,7 @@ export default function AttemptDetailPage() {
   const [data, setData]         = useState<AttemptReview | null>(null)
   const [loading, setLoading]   = useState(true)
   const [pdfLoading, setPdfLoading] = useState(false)
+  const [docxLoading, setDocxLoading] = useState(false)
 
   /* Retour manuel sur une correction — que la note vienne de l'IA ou d'une
      précédente correction manuelle : CEI aide à aller plus vite, mais
@@ -266,6 +267,19 @@ export default function AttemptDetailPage() {
       URL.revokeObjectURL(a.href)
     } catch { toastErr('Impossible de générer le rapport PDF') }
     finally { setPdfLoading(false) }
+  }
+
+  async function downloadDocx() {
+    setDocxLoading(true)
+    try {
+      const blob = await api.blob(`/api/exam_attempts/${id}/report/docx`)
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `correction_${data?.student_name?.replace(/\s+/g, '_') ?? id}.docx`
+      a.click()
+      URL.revokeObjectURL(a.href)
+    } catch { toastErr('Impossible de générer le document Word') }
+    finally { setDocxLoading(false) }
   }
 
   /* ── États de chargement ── */
@@ -433,6 +447,14 @@ export default function AttemptDetailPage() {
               {pdfLoading
                 ? <><i className="fas fa-spinner fa-spin" style={{ fontSize: 22 }} /><span style={{ fontSize:13 }}>Génération…</span></>
                 : <><i className="fas fa-file-pdf" style={{ fontSize: 22 }} /><span style={{ fontSize:13 }}>Rapport PDF</span></>}
+            </button>
+
+            {/* Bouton Word : tableaux et formules de la copie restent de vrais tableaux et de vraies formules */}
+            <button onClick={downloadDocx} disabled={docxLoading}
+              style={{ padding: '14px 20px', background: docxLoading ? '#93c5fd' : '#2563eb', color: 'white', border: 'none', borderRadius: 12, fontWeight: 700, cursor: docxLoading ? 'not-allowed' : 'pointer', fontSize:15.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 90 }}>
+              {docxLoading
+                ? <><i className="fas fa-spinner fa-spin" style={{ fontSize: 22 }} /><span style={{ fontSize:13 }}>Génération…</span></>
+                : <><i className="fas fa-file-word" style={{ fontSize: 22 }} /><span style={{ fontSize:13 }}>Rapport Word</span></>}
             </button>
           </div>
         </div>
