@@ -1,5 +1,6 @@
 'use client'
 
+import { RichView, richAnswerFor, hasRichAnswers } from '@/lib/richHtml'
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -350,6 +351,15 @@ export default function AttemptDetailPage() {
 
     return null
   })()
+  /* Réponses mises en forme (gras, tableaux…) : le texte lisible est découpé par question, chaque réponse enrichie est affichée telle que composée */
+  const richBlocks = (() => {
+    if (!hasRichAnswers(data.raw_answers) || !data.student_answer) return null
+    const parsed = data.student_answer.split(/\n\s*\n(?=Question\s)/).map(b => b.trim()).filter(Boolean).map(b => {
+      const m = b.match(/^Question\s+(\S+)\s*\(([\s\S]*?)\)\s*—\s*Réponse\s*:\s*([\s\S]*)$/)
+      return m ? { num: m[1], stem: m[2].trim(), answer: m[3].trim() } : null
+    })
+    return parsed.length && parsed.every(Boolean) ? (parsed as { num: string; stem: string; answer: string }[]) : null
+  })()
   const riskBg     = data.risk_score >= 70 ? '#fee2e2' : data.risk_score >= 40 ? '#fef3c7' : '#dcfce7'
   const riskLabel  = data.risk_score >= 70 ? 'Élevé' : data.risk_score >= 40 ? 'Modéré' : 'Faible'
 
@@ -544,7 +554,20 @@ export default function AttemptDetailPage() {
           <span style={{ fontWeight: 700, fontSize:17, color: 'var(--text)' }}>Réponse de l&apos;étudiant</span>
         </div>
         <div style={{ padding: '18px 20px' }}>
-          {displayAnswer && displayAnswer.trim() !== '' ? (
+          {richBlocks ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 520, overflowY: 'auto' }}>
+              {richBlocks.map(q => {
+                const rich = richAnswerFor(data.raw_answers, q.num)
+                return (
+                  <div key={q.num} style={{ border: '1px solid #e2e8f0', borderLeft: '4px solid #3b82f6', borderRadius: 8, padding: '10px 14px', background: '#f8fafc' }}>
+                    <div style={{ fontSize:13, fontWeight: 700, color: '#64748b', marginBottom: 3 }}>Question {q.num}</div>
+                    <div style={{ fontSize:14.5, color: '#475569', lineHeight: 1.55, marginBottom: 6, whiteSpace: 'pre-wrap' }}>{q.stem}</div>
+                    {rich ? <RichView html={rich} style={{ fontSize:15.5 }} /> : <div style={{ fontSize:15.5, color: '#334155', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{q.answer}</div>}
+                  </div>
+                )
+              })}
+            </div>
+          ) : displayAnswer && displayAnswer.trim() !== '' ? (
             <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'inherit', fontSize:15.5, color: '#334155', background: '#f8fafc', padding: 16, borderRadius: 10, maxHeight: 320, overflowY: 'auto', border: '1px solid var(--border)', margin: 0, lineHeight: 1.8 }}>
               <MathText text={displayAnswer.substring(0, 3000)}/>{displayAnswer.length > 3000 ? '\n\n…(réponse tronquée à 3000 caractères)' : ''}
             </pre>

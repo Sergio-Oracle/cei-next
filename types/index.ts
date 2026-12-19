@@ -134,6 +134,7 @@ export interface OnlineExam {
   results_published?: boolean
   enable_calculator?: boolean
   enable_scratchpad?: boolean
+  enable_rich_answers?: boolean
   proctoring_enabled?: boolean
   camera_required?: boolean
   status: ExamStatus

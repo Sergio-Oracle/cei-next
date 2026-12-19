@@ -35,7 +35,7 @@ export default function NewExamPage() {
     enable_file_download: false,
     auto_correct:      false,
     scheduled_correction_at: '',
-    enable_calculator: false, enable_scratchpad: false,
+    enable_calculator: false, enable_scratchpad: false, enable_rich_answers: true,
     allow_secondary_camera: false,
     require_biometric: false,
     run_environment_scan: false,
@@ -97,6 +97,7 @@ export default function NewExamPage() {
         scheduled_correction_at: form.scheduled_correction_at ? localInputToIso(form.scheduled_correction_at) : null,
         enable_calculator: form.enable_calculator,
         enable_scratchpad: form.enable_scratchpad,
+        enable_rich_answers: form.enable_rich_answers,
         allow_secondary_camera: form.allow_secondary_camera,
         require_biometric: form.require_biometric,
         run_environment_scan: form.run_environment_scan,
@@ -297,6 +298,10 @@ export default function NewExamPage() {
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize:15.5, color: '#475569' }}>
                 <input type="checkbox" checked={form.enable_scratchpad} onChange={e => set('enable_scratchpad', e.target.checked)} style={{ width: 'auto' }} />
                 <span><i className="fas fa-pen-to-square" style={{ marginRight: 4 }} />Activer le brouillon intégré (texte + dessin, privé, non noté)</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize:15.5, color: '#475569' }}>
+                <input type="checkbox" checked={form.enable_rich_answers} onChange={e => set('enable_rich_answers', e.target.checked)} style={{ width: 'auto' }} />
+                <span><i className="fas fa-table" style={{ marginRight: 4 }} />Mise en forme des réponses (gras, souligné, listes, tableaux) pour les questions ouvertes</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize:15.5, color: '#475569' }}>
                 <input type="checkbox" checked={form.allow_secondary_camera} onChange={e => set('allow_secondary_camera', e.target.checked)} style={{ width: 'auto' }} />

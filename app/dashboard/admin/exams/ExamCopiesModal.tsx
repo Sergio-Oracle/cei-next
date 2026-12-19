@@ -1,5 +1,6 @@
 'use client'
 
+import { RichView, richAnswerFor } from '@/lib/richHtml'
 import { useEffect, useState } from 'react'
 import api from '@/lib/api'
 import { openAttachment, type AttemptAttachment } from '@/lib/attachments'
@@ -657,7 +658,7 @@ const INCIDENT_FR: Record<string, string> = {
 
 /* Les réponses sont enregistrées en clés plates (pq_1, pq_2…) : le serveur en tire un texte lisible
    « Question N (énoncé) — Réponse : … » ; on l'affiche question par question avec les points obtenus. */
-function renderReadableAnswers(text: string, scores?: ReviewData['question_scores']): React.ReactNode {
+function renderReadableAnswers(text: string, scores?: ReviewData['question_scores'], rawAnswers?: string): React.ReactNode {
   const blocks = text.split(/\n\s*\n(?=Question\s)/).map(b => b.trim()).filter(Boolean)
   const byNum: Record<string, { max?: number; score?: number; correct?: boolean | null }> = {}
   ;(scores || []).forEach(q => { byNum[String(q.num)] = q })
@@ -682,7 +683,12 @@ function renderReadableAnswers(text: string, scores?: ReviewData['question_score
               {hasPts && <span style={{ fontSize:14, fontWeight: 700, color: col }}>{sc!.score} / {sc!.max}</span>}
             </div>
             <div style={{ fontSize:14.5, color: '#475569', lineHeight: 1.55, marginBottom: 6, whiteSpace: 'pre-wrap' }}>{q!.stem}</div>
-            <div style={{ fontSize:15.5, color: '#0f172a', fontWeight: 600, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{q!.answer}</div>
+            {(() => {
+              const rich = richAnswerFor(rawAnswers, q!.num)      // réponse mise en forme (gras, tableaux…) : affichée telle que l'étudiant l'a composée
+              return rich
+                ? <RichView html={rich} style={{ fontSize:15.5, fontWeight: 500 }} />
+                : <div style={{ fontSize:15.5, color: '#0f172a', fontWeight: 600, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{q!.answer}</div>
+            })()}
           </div>
         )
       })}
@@ -691,7 +697,7 @@ function renderReadableAnswers(text: string, scores?: ReviewData['question_score
 }
 
 function renderAnswers(rawAnswers?: string, readable?: string, scores?: ReviewData['question_scores']): React.ReactNode {
-  if (readable && readable.trim() && /^Question\s/.test(readable.trim())) return renderReadableAnswers(readable, scores)
+  if (readable && readable.trim() && /^Question\s/.test(readable.trim())) return renderReadableAnswers(readable, scores, rawAnswers)
   if (!rawAnswers) return <em style={{ color: '#94a3b8', fontSize:15.5 }}>Aucune réponse enregistrée</em>
   let data: any = {}
   try { data = JSON.parse(rawAnswers) } catch {

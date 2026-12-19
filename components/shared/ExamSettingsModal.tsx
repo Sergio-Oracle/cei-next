@@ -173,6 +173,7 @@ export default function ExamSettingsModal({ examId, onClose, onSaved }: {
               {row('enable_file_download', 'Autoriser le téléchargement des fichiers du sujet')}
               {row('enable_calculator', 'Activer la calculatrice intégrée')}
               {row('enable_scratchpad', 'Activer le brouillon intégré (texte + dessin, privé, non noté)')}
+              {row('enable_rich_answers', 'Mise en forme des réponses', 'Éditeur enrichi pour les questions ouvertes : gras, italique, souligné, listes et tableaux (utile en finance-comptabilité, normes IFRS…)')}
             </>)}
 
             {card('Correction', 'fa-robot', <>

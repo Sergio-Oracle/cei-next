@@ -8,6 +8,8 @@ import { totalAnswered, totalUnits } from '@/lib/answerUnits'
 import { JOIN_JITTER_MS, retryDelayMs } from '@/lib/lkRetry'
 import { MathText } from '@/components/shared/MathText'
 import CodeAnswer from '@/components/exam/CodeAnswer'
+import RichAnswer, { plainToHtml } from '@/components/exam/RichAnswer'
+import { richKey } from '@/lib/richHtml'
 import { bulletize, splitNumberUnit } from '@/lib/mathSegments'
 import { studentShouldSubscribe, staffIdentities } from '@/lib/lkSubscriptions'
 import { missingMedia, REQUEST_MEDIA_KIND } from '@/lib/mediaHealth'
@@ -36,7 +38,7 @@ interface ExamData {
   id: number; title: string; instructions?: string; duration_minutes: number
   start_time: string; end_time: string; subject_title?: string
   max_tab_switches?: number; enable_copy_paste?: boolean; enable_right_click?: boolean; enable_file_download?: boolean
-  camera_required?: boolean; ban_on_devtools?: boolean; auto_correct?: boolean; enable_calculator?: boolean; enable_scratchpad?: boolean
+  camera_required?: boolean; ban_on_devtools?: boolean; auto_correct?: boolean; enable_calculator?: boolean; enable_scratchpad?: boolean; enable_rich_answers?: boolean
   allow_secondary_camera?: boolean; run_environment_scan?: boolean; require_client?: boolean
   client_allowed_sites?: string[]; client_allowed_apps?: string[]; client_block_vm?: boolean
   questions_per_page?: number; randomize_questions?: boolean; time_per_question_seconds?: number | null
@@ -5167,7 +5169,7 @@ export default function ExamPage() {
                           </div>
                         </div>
                       )}
-                      {(p1Pages[qcmIdx]??p1Blocks).map((b,i,arr)=><PQC key={i} prev={arr[i-1]} onEdit={isPreview&&exam?.subject_edit?.subject_id?((n,c)=>setSubjectEditor({num:n,ctx:c})):undefined} block={b} answers={answers} setAnswers={setAnswers} onAnswer={checkAutoAdvance} attemptId={attemptRef.current} mediaMap={mediaMap} blockDownload={!exam.enable_file_download}/>)}
+                      {(p1Pages[qcmIdx]??p1Blocks).map((b,i,arr)=><PQC rich={!!exam?.enable_rich_answers} allowPaste={!!exam?.enable_copy_paste} key={i} prev={arr[i-1]} onEdit={isPreview&&exam?.subject_edit?.subject_id?((n,c)=>setSubjectEditor({num:n,ctx:c})):undefined} block={b} answers={answers} setAnswers={setAnswers} onAnswer={checkAutoAdvance} attemptId={attemptRef.current} mediaMap={mediaMap} blockDownload={!exam.enable_file_download}/>)}
                       {p1Pages.length<=1&&p2Blocks.length>0&&(
                         <button onClick={confirmAndLockQcm} style={{marginTop:8,background:'#10b981',border:'none',color:'#fff',borderRadius:8,padding:'10px 18px',cursor:'pointer',fontSize:15.5,fontWeight:600}}>
                           <i className="fas fa-arrow-right"/> Passer aux questions ouvertes
@@ -5192,7 +5194,7 @@ export default function ExamPage() {
                           {(b.text??'').split(/\n+/).filter(l=>l.trim()).map((l,li)=><p key={li} style={{margin:li?'8px 0 0':0,fontSize:17,lineHeight:1.65}}>{l}</p>)}
                         </div>
                         if(b.type==='section') return <div key={i} style={{margin:'18px 0 10px',padding:'10px 16px',background:'#f1f5f9',borderRadius:8,fontWeight:700,fontSize:17,color:'#334155',borderLeft:'4px solid #94a3b8'}}><i className="fas fa-layer-group" style={{color:'#64748b',marginRight:8}}/>{b.title}</div>
-                        return <PQC key={i} prev={arr[i-1]} onEdit={isPreview&&exam?.subject_edit?.subject_id?((n,c)=>setSubjectEditor({num:n,ctx:c})):undefined} block={b} answers={answers} setAnswers={setAnswers} attemptId={attemptRef.current} mediaMap={mediaMap} blockDownload={!exam.enable_file_download}/>
+                        return <PQC rich={!!exam?.enable_rich_answers} allowPaste={!!exam?.enable_copy_paste} key={i} prev={arr[i-1]} onEdit={isPreview&&exam?.subject_edit?.subject_id?((n,c)=>setSubjectEditor({num:n,ctx:c})):undefined} block={b} answers={answers} setAnswers={setAnswers} attemptId={attemptRef.current} mediaMap={mediaMap} blockDownload={!exam.enable_file_download}/>
                       })}
                       {p2Pages.length>1&&(
                         <div style={{display:'flex',alignItems:'center',gap:10,marginTop:16}}>
@@ -5602,9 +5604,12 @@ function EditPencil({label,onClick}:{label:string;onClick:()=>void}) {
   </button>
 }
 
-function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId}:{attemptId?:number|null;block:ParsedBlock;answers:Record<string,string>;setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>;onAnswer?:(key:string,blockType:string)=>void;mediaMap?:Record<string,string>;blockDownload?:boolean}) {
+function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId,rich,allowPaste}:{rich?:boolean;allowPaste?:boolean;attemptId?:number|null;block:ParsedBlock;answers:Record<string,string>;setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>;onAnswer?:(key:string,blockType:string)=>void;mediaMap?:Record<string,string>;blockDownload?:boolean}) {
   const isOpen=block.type==='open'||block.type==='subopen'||block.type==='code'
   const key=`pq_${block.num}`
+  // Éditeur à mise en forme (tableaux, gras, souligné) : la réponse reste du texte brut sous `pq_n`, la version mise en forme est gardée à côté (`pq_n__rich`)
+  const setRich=(k:string)=>(html:string,text:string)=>setAnswers(p=>{const n={...p,[k]:text};if(html)n[richKey(k)]=html;else delete n[richKey(k)];return n})
+  const richVal=(k:string)=>answers[richKey(k)]||plainToHtml(answers[k]??'')
   const [armed,setArmed]=useState<string|null>(null)   // proposition « prise en main » (toucher puis toucher la ligne : repli du glisser-déposer sur écran tactile)
   // Mélange stable (par instance de bloc) des choix de droite de l'appariement,
   // indépendamment de l'ordre des items de gauche — façon Moodle (shufflestems +
@@ -5853,7 +5858,11 @@ function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId}
           borderColor={(answers[key]?.trim()?'#10b981':'#e2e8f0')}/>
       )}
       {block.upload&&(block.type==='open'||block.type==='code'||block.type==='subopen')&&<AttachmentBox attemptId={attemptId??null} num={block.num??''} answers={answers} setAnswers={setAnswers} required={block.upload==='required'}/>}
-      {block.type==='open'&&(
+      {block.type==='open'&&rich&&(
+        <RichAnswer value={richVal(key)} onChange={setRich(key)} allowPaste={allowPaste} placeholder={`Rédigez votre réponse à la question ${block.num}…`}
+          borderColor={answers[key]?.trim()?'#10b981':'#e2e8f0'} ariaLabel={`Réponse à la question ${block.num}`}/>
+      )}
+      {block.type==='open'&&!rich&&(
         <textarea value={answers[key]??''} onChange={e=>setAnswers(p=>({...p,[key]:e.target.value}))} rows={6} placeholder={`Rédigez votre réponse à la question ${block.num}…`}
           style={{width:'100%',padding:'12px 14px',border:'1.5px solid #e2e8f0',borderRadius:8,fontSize:17,fontFamily:'inherit',resize:'vertical',color:'#0f172a',outline:'none',boxSizing:'border-box',lineHeight:1.6}}
           onFocus={e=>{(e.target as HTMLElement).style.borderColor='#3b82f6'}}
@@ -5869,10 +5878,13 @@ function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId}
                   <span style={{width:26,height:26,borderRadius:'50%',background:'#bbf7d0',color:'#065f46',fontWeight:700,fontSize:15.5,display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>{c.letter}</span>
                   <span style={{fontSize:17,fontWeight:600,color:'#1e293b',lineHeight:1.5}}>{c.text}</span>
                 </div>
-                <textarea value={sv} onChange={e=>setAnswers(p=>({...p,[sk]:e.target.value}))} rows={4} placeholder="Rédigez votre réponse ici…"
+                {rich
+                  ?<RichAnswer value={richVal(sk)} onChange={setRich(sk)} allowPaste={allowPaste} minHeight={100} placeholder="Rédigez votre réponse ici…"
+                    borderColor={sv.trim()?'#10b981':'#86efac'} ariaLabel={`Réponse ${c.letter} de la question ${block.num}`}/>
+                  :<textarea value={sv} onChange={e=>setAnswers(p=>({...p,[sk]:e.target.value}))} rows={4} placeholder="Rédigez votre réponse ici…"
                   style={{fontSize:17,fontFamily:'inherit',resize:'vertical',borderRadius:8,border:'1.5px solid #86efac',padding:'10px 12px',width:'100%',boxSizing:'border-box',outline:'none',lineHeight:1.6}}
                   onFocus={e=>{(e.target as HTMLElement).style.borderColor='#059669'}}
-                  onBlur={e=>{(e.target as HTMLElement).style.borderColor=sv.trim()?'#10b981':'#86efac'}}/>
+                  onBlur={e=>{(e.target as HTMLElement).style.borderColor=sv.trim()?'#10b981':'#86efac'}}/>}
               </div>
             )
           })}
