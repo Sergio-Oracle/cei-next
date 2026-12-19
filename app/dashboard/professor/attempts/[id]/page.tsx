@@ -1,6 +1,6 @@
 'use client'
 
-import { RichView, richAnswerFor, hasRichAnswers } from '@/lib/richHtml'
+import { RichView, RichAnswersList, richAnswerFor, hasRichAnswers } from '@/lib/richHtml'
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -567,6 +567,8 @@ export default function AttemptDetailPage() {
                 )
               })}
             </div>
+          ) : hasRichAnswers(data.raw_answers) ? (
+            <RichAnswersList raw={data.raw_answers} />
           ) : displayAnswer && displayAnswer.trim() !== '' ? (
             <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'inherit', fontSize:15.5, color: '#334155', background: '#f8fafc', padding: 16, borderRadius: 10, maxHeight: 320, overflowY: 'auto', border: '1px solid var(--border)', margin: 0, lineHeight: 1.8 }}>
               <MathText text={displayAnswer.substring(0, 3000)}/>{displayAnswer.length > 3000 ? '\n\n…(réponse tronquée à 3000 caractères)' : ''}

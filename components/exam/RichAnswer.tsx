@@ -16,6 +16,7 @@ import { useEditor, EditorContent, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
+import { MathInline } from './MathInline'
 import { RICH_CSS } from '@/lib/richHtml'
 
 interface Props {
@@ -51,6 +52,10 @@ export default function RichAnswer({ value, onChange, placeholder, borderColor =
   const [rows, setRows] = useState('3')
   const [cols, setCols] = useState('3')
   const [header, setHeader] = useState(true)
+  const [formula, setFormula] = useState<null | { latex: string; pos: number | null }>(null)   // panneau « Formule » (pos : nœud modifié, null : nouvelle formule)
+  const mfHost = useRef<HTMLDivElement>(null)
+  const mfRef = useRef<any>(null)
+  const openFormulaRef = useRef<(latex: string, pos: number | null) => void>(() => {})
   const last = useRef(value)                      // dernière valeur émise ou reçue : évite de réécrire l'éditeur pendant la frappe
   const allowRef = useRef(allowPaste); allowRef.current = allowPaste
   const cbRef = useRef(onChange); cbRef.current = onChange
@@ -63,6 +68,7 @@ export default function RichAnswer({ value, onChange, placeholder, borderColor =
       }),
       Table.configure({ resizable: false }), TableRow, TableHeader, TableCell,
       Placeholder.configure({ placeholder: placeholder || '' }),
+      MathInline.configure({ onEdit: (latex, pos) => openFormulaRef.current(latex, pos) }),
     ],
     content: value || '',
     editorProps: {
@@ -111,9 +117,47 @@ export default function RichAnswer({ value, onChange, placeholder, borderColor =
     selector: ({ editor: ed }) => ed ? {
       bold: ed.isActive('bold'), italic: ed.isActive('italic'), underline: ed.isActive('underline'),
       ul: ed.isActive('bulletList'), ol: ed.isActive('orderedList'), inTable: ed.isActive('table'),
-      undo: ed.can().undo(), redo: ed.can().redo(),
+      undo: ed.can().undo(), redo: ed.can().redo(), math: ed.isActive('mathInline'),
     } : null,
   })
+  // Panneau de formule : l'éditeur visuel MathLive (comme pour les questions Maths / Programmation), chargé à la demande
+  openFormulaRef.current = (latex, pos) => { setTableOpen(false); setFormula({ latex, pos }) }
+  useEffect(() => {
+    if (!formula) return
+    let off = false
+    ;(async () => {
+      const { MathfieldElement } = await import('mathlive')
+      if (off || !mfHost.current) return
+      MathfieldElement.fontsDirectory = '/mathlive/fonts'          // polices servies par notre site
+      MathfieldElement.soundsDirectory = null
+      const mf: any = new MathfieldElement()
+      mf.setAttribute('aria-label', 'Éditeur de formule')
+      mf.style.cssText = 'display:block;width:100%;font-size:22px;padding:8px 12px;border:1.5px solid #cbd5e1;border-radius:8px;background:#fff'
+      try { mf.menuItems = [] } catch {}
+      mfHost.current.replaceChildren(mf); mfRef.current = mf
+      if (formula.latex) { try { mf.setValue(formula.latex) } catch {} }
+      setTimeout(() => { try { mf.focus() } catch {} }, 50)
+    })()
+    return () => { off = true; try { mfRef.current?.remove() } catch {}; mfRef.current = null }
+  }, [formula])   // eslint-disable-line react-hooks/exhaustive-deps
+  const applyFormula = () => {
+    if (!editor || !formula) return
+    const latex = String(mfRef.current?.getValue?.('latex') ?? '').trim().slice(0, 500)
+    if (formula.pos !== null) {
+      const pos = formula.pos
+      if (latex) editor.chain().focus().command(({ tr }) => { tr.setNodeMarkup(pos, undefined, { latex }); return true }).run()
+      else editor.chain().focus().deleteRange({ from: pos, to: pos + 1 }).run()
+    } else if (latex) {
+      editor.chain().focus().insertContent({ type: 'mathInline', attrs: { latex } }).insertContent(' ').run()
+    }
+    setFormula(null)
+  }
+  const toggleFormula = () => {
+    if (!editor) return
+    const sel: any = editor.state.selection
+    if (sel.node?.type?.name === 'mathInline') { setTableOpen(false); setFormula({ latex: sel.node.attrs.latex, pos: sel.from }); return }
+    setTableOpen(false); setFormula(f => f ? null : { latex: '', pos: null })
+  }
   const num = (s: string, min: number, max: number, dflt: number) => { const n = parseInt(s, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt }
   const run = (fn: () => void) => (e: React.MouseEvent) => { e.preventDefault(); fn(); editor?.view.focus() }   // mousedown : garde le curseur dans l'éditeur
 
@@ -133,8 +177,10 @@ export default function RichAnswer({ value, onChange, placeholder, borderColor =
         <button type="button" title="Liste à puces" aria-label="Liste à puces" aria-pressed={!!st?.ul} onMouseDown={run(() => c().toggleBulletList().run())} style={btn(!!st?.ul)}><i className="fas fa-list-ul" aria-hidden /></button>
         <button type="button" title="Liste numérotée" aria-label="Liste numérotée" aria-pressed={!!st?.ol} onMouseDown={run(() => c().toggleOrderedList().run())} style={btn(!!st?.ol)}><i className="fas fa-list-ol" aria-hidden /></button>
         {sep}
+        <button type="button" title={st?.math ? 'Modifier la formule sélectionnée' : 'Insérer une formule'} aria-label="Formule" aria-expanded={!!formula} aria-pressed={!!st?.math}
+          onMouseDown={e => { e.preventDefault(); toggleFormula() }} style={btn(!!formula || !!st?.math)}><i className="fas fa-square-root-variable" aria-hidden /> Formule</button>
         <button type="button" title="Insérer un tableau" aria-label="Insérer un tableau" aria-expanded={tableOpen} disabled={!!tbl}
-          onMouseDown={e => { e.preventDefault(); if (!tbl) setTableOpen(o => !o) }} style={btn(tableOpen, !!tbl)}><i className="fas fa-table" aria-hidden /> Tableau</button>
+          onMouseDown={e => { e.preventDefault(); if (!tbl) { setFormula(null); setTableOpen(o => !o) } }} style={btn(tableOpen, !!tbl)}><i className="fas fa-table" aria-hidden /> Tableau</button>
         {tbl && (<>
           <button type="button" title="Ajouter une ligne en dessous" onMouseDown={run(() => c().addRowAfter().run())} style={btn(false)}><i className="fas fa-plus" aria-hidden /> Ligne</button>
           <button type="button" title="Supprimer la ligne" onMouseDown={run(() => c().deleteRow().run())} style={btn(false)}><i className="fas fa-minus" aria-hidden /> Ligne</button>
@@ -163,6 +209,20 @@ export default function RichAnswer({ value, onChange, placeholder, borderColor =
             style={{ padding: '7px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 7, fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Insérer</button>
           <button type="button" onMouseDown={e => { e.preventDefault(); setTableOpen(false) }}
             style={{ padding: '7px 12px', background: 'transparent', color: '#475569', border: 'none', fontSize: 15, cursor: 'pointer' }}>Annuler</button>
+        </div>
+      )}
+      {formula && (
+        <div style={{ padding: '10px 12px', background: '#eff6ff', borderBottom: '1px solid #bfdbfe' }}>
+          <div style={{ fontSize: 14, color: '#1e40af', marginBottom: 6, fontWeight: 600 }}>
+            {formula.pos !== null ? 'Modifiez la formule' : 'Composez votre formule'}, puis cliquez sur « {formula.pos !== null ? 'Enregistrer' : 'Insérer'} » (le clavier mathématique s&apos;ouvre avec l&apos;icône du clavier).
+          </div>
+          <div ref={mfHost} style={{ minHeight: 48 }}>Chargement de l&apos;éditeur de formule…</div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button type="button" onMouseDown={e => { e.preventDefault(); applyFormula() }}
+              style={{ padding: '7px 16px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: 7, fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>{formula.pos !== null ? 'Enregistrer' : 'Insérer'}</button>
+            <button type="button" onMouseDown={e => { e.preventDefault(); setFormula(null); editor.view.focus() }}
+              style={{ padding: '7px 12px', background: 'transparent', color: '#475569', border: 'none', fontSize: 15, cursor: 'pointer' }}>Annuler</button>
+          </div>
         </div>
       )}
       <EditorContent editor={editor} />

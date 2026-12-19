@@ -1,6 +1,6 @@
 'use client'
 
-import { RichView, richAnswerFor } from '@/lib/richHtml'
+import { RichView, RichAnswersList, richAnswerFor, hasRichAnswers } from '@/lib/richHtml'
 import { useEffect, useState } from 'react'
 import api from '@/lib/api'
 import { openAttachment, type AttemptAttachment } from '@/lib/attachments'
@@ -699,6 +699,7 @@ function renderReadableAnswers(text: string, scores?: ReviewData['question_score
 function renderAnswers(rawAnswers?: string, readable?: string, scores?: ReviewData['question_scores']): React.ReactNode {
   if (readable && readable.trim() && /^Question\s/.test(readable.trim())) return renderReadableAnswers(readable, scores, rawAnswers)
   if (!rawAnswers) return <em style={{ color: '#94a3b8', fontSize:15.5 }}>Aucune réponse enregistrée</em>
+  if (hasRichAnswers(rawAnswers)) return <RichAnswersList raw={rawAnswers} />
   let data: any = {}
   try { data = JSON.parse(rawAnswers) } catch {
     return <pre style={{ margin: 0, fontSize:15.5, whiteSpace: 'pre-wrap', lineHeight: 1.7, color: 'var(--text)', maxHeight: 280, overflowY: 'auto' }}>{rawAnswers}</pre>

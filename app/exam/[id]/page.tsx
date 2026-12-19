@@ -9,7 +9,7 @@ import { JOIN_JITTER_MS, retryDelayMs } from '@/lib/lkRetry'
 import { MathText } from '@/components/shared/MathText'
 import CodeAnswer from '@/components/exam/CodeAnswer'
 import RichAnswer, { plainToHtml } from '@/components/exam/RichAnswer'
-import { richKey } from '@/lib/richHtml'
+import { richKey, RichView } from '@/lib/richHtml'
 import { bulletize, splitNumberUnit } from '@/lib/mathSegments'
 import { studentShouldSubscribe, staffIdentities } from '@/lib/lkSubscriptions'
 import { missingMedia, REQUEST_MEDIA_KIND } from '@/lib/mediaHealth'
@@ -5113,9 +5113,9 @@ export default function ExamPage() {
                 return(<>
                   <ProgBar answered={structAnswered} total={structuredQs.length}/>
                   {p1.length>0&&<SecHead icon="fa-check-square" color="#3b82f6" bg="#eff6ff" tc="#1e40af" title={p2.length>0?"Partie 1 — Questions à correction automatique":"Questions à correction automatique"} sub={`${p1.length} question${p1.length>1?'s':''} • Cochez la bonne réponse`}/>}
-                  {p1.map((q,i)=><SQ key={q.id} q={q} idx={i} answers={answers} setAnswers={setAnswers}/>)}
+                  {p1.map((q,i)=><SQ rich={!!exam?.enable_rich_answers} allowPaste={!!exam?.enable_copy_paste} key={q.id} q={q} idx={i} answers={answers} setAnswers={setAnswers}/>)}
                   {p2.length>0&&<SecHead icon="fa-pen-alt" color="#10b981" bg="#ecfdf5" tc="#065f46" title={p1.length>0?"Partie 2 — Questions à réponses courtes / développées":"Questions à réponses courtes / développées"} sub={`${p2.length} question${p2.length>1?'s':''} • Rédigez vos réponses`}/>}
-                  {p2.map((q,i)=><SQ key={q.id} q={q} idx={i} answers={answers} setAnswers={setAnswers}/>)}
+                  {p2.map((q,i)=><SQ rich={!!exam?.enable_rich_answers} allowPaste={!!exam?.enable_copy_paste} key={q.id} q={q} idx={i} answers={answers} setAnswers={setAnswers}/>)}
                 </>)
               })()}
 
@@ -5215,7 +5215,11 @@ export default function ExamPage() {
               })()}
 
               {/* CAS 3 — Fallback textarea */}
-              {structuredQs.length===0&&!hasParsed&&(
+              {structuredQs.length===0&&!hasParsed&&exam?.enable_rich_answers&&(
+                <RichAnswer value={richValue(answers,'answer')} onChange={richSetter(setAnswers,'answer')} allowPaste={!!exam?.enable_copy_paste} minHeight={300}
+                  placeholder="Rédigez vos réponses ici en indiquant le numéro de chaque question…" borderColor="#e2e8f0" ariaLabel="Vos réponses"/>
+              )}
+              {structuredQs.length===0&&!hasParsed&&!exam?.enable_rich_answers&&(
                 <textarea value={answers['answer']??''} onChange={e=>setAnswers({answer:e.target.value})}
                   placeholder="Rédigez vos réponses ici en indiquant le numéro de chaque question…"
                   style={{width:'100%',minHeight:300,padding:16,border:'2px solid #e2e8f0',borderRadius:8,fontSize:17,lineHeight:1.6,resize:'vertical',fontFamily:'inherit',color:'#0f172a',outline:'none',boxSizing:'border-box'}}/>
@@ -5333,9 +5337,9 @@ export default function ExamPage() {
               </div>
               <div style={{overflowY:'auto',flex:1,padding:'20px 26px',background:'#f8fafc'}}>
                 {structuredQs.length>0 ? (
-                  structuredQs.map((q,i)=><SQ key={q.id} q={q} idx={i} answers={answers} setAnswers={()=>{}}/>)
+                  structuredQs.map((q,i)=><SQ review key={q.id} q={q} idx={i} answers={answers} setAnswers={()=>{}}/>)
                 ) : hasParsed ? (
-                  allQBlocks.map((b,i,arr)=><PQC key={i} prev={arr[i-1]} block={b} answers={answers} setAnswers={()=>{}} mediaMap={mediaMap} blockDownload={!exam.enable_file_download}/>)
+                  allQBlocks.map((b,i,arr)=><PQC review key={i} prev={arr[i-1]} block={b} answers={answers} setAnswers={()=>{}} mediaMap={mediaMap} blockDownload={!exam.enable_file_download}/>)
                 ) : (
                   <p style={{color:'#94a3b8',fontSize:15.5}}>Aucune question détectée.</p>
                 )}
@@ -5485,7 +5489,11 @@ function Modal({border,icon,iconBg,iconColor,title,titleColor,msg,msgColor,bold,
 }
 
 /* Question structurée (backend) */
-function SQ({q,idx,answers,setAnswers}:{q:Question;idx:number;answers:Record<string,string>;setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>}) {
+/** Réponse à mise en forme : texte brut sous `k`, version mise en forme sous `k__rich` (vidée si l'éditeur est vide). */
+const richSetter=(setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>,k:string)=>(html:string,text:string)=>setAnswers(p=>{const n={...p,[k]:text};if(html)n[richKey(k)]=html;else delete n[richKey(k)];return n})
+const richValue=(answers:Record<string,string>,k:string)=>answers[richKey(k)]||plainToHtml(answers[k]??'')
+
+function SQ({q,idx,answers,setAnswers,rich,allowPaste,review}:{rich?:boolean;allowPaste?:boolean;review?:boolean;q:Question;idx:number;answers:Record<string,string>;setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>}) {
   const isOpen=q.question_type!=='qcm'&&q.question_type!=='vf'
   const answered=(answers[q.id.toString()]??'').trim()!==''
   return(
@@ -5519,6 +5527,11 @@ function SQ({q,idx,answers,setAnswers}:{q:Question;idx:number;answers:Record<str
             )
           })}
         </div>
+      ):review&&!!answers[richKey(q.id.toString())]?(
+        <div style={{border:'1.5px solid #10b981',borderRadius:8,padding:'12px 14px',fontSize:17,background:'#fff'}}><RichView html={answers[richKey(q.id.toString())]}/></div>
+      ):rich&&!review?(
+        <RichAnswer value={richValue(answers,q.id.toString())} onChange={richSetter(setAnswers,q.id.toString())} allowPaste={allowPaste} placeholder={`Rédigez votre réponse à la question ${idx+1}…`}
+          borderColor={answers[q.id.toString()]?.trim()?'#10b981':'#e2e8f0'} ariaLabel={`Réponse à la question ${idx+1}`}/>
       ):(
         <textarea value={answers[q.id.toString()]??''} onChange={e=>setAnswers(p=>({...p,[q.id.toString()]:e.target.value}))} rows={6} placeholder={`Rédigez votre réponse à la question ${idx+1}…`}
           style={{width:'100%',padding:'12px 14px',border:'1.5px solid #e2e8f0',borderRadius:8,fontSize:17,fontFamily:'inherit',resize:'vertical',color:'#0f172a',outline:'none',boxSizing:'border-box',lineHeight:1.6}}
@@ -5604,12 +5617,12 @@ function EditPencil({label,onClick}:{label:string;onClick:()=>void}) {
   </button>
 }
 
-function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId,rich,allowPaste}:{rich?:boolean;allowPaste?:boolean;attemptId?:number|null;block:ParsedBlock;answers:Record<string,string>;setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>;onAnswer?:(key:string,blockType:string)=>void;mediaMap?:Record<string,string>;blockDownload?:boolean}) {
+function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId,rich,allowPaste,review}:{rich?:boolean;allowPaste?:boolean;review?:boolean;attemptId?:number|null;block:ParsedBlock;answers:Record<string,string>;setAnswers:React.Dispatch<React.SetStateAction<Record<string,string>>>;onAnswer?:(key:string,blockType:string)=>void;mediaMap?:Record<string,string>;blockDownload?:boolean}) {
   const isOpen=block.type==='open'||block.type==='subopen'||block.type==='code'
   const key=`pq_${block.num}`
   // Éditeur à mise en forme (tableaux, gras, souligné) : la réponse reste du texte brut sous `pq_n`, la version mise en forme est gardée à côté (`pq_n__rich`)
-  const setRich=(k:string)=>(html:string,text:string)=>setAnswers(p=>{const n={...p,[k]:text};if(html)n[richKey(k)]=html;else delete n[richKey(k)];return n})
-  const richVal=(k:string)=>answers[richKey(k)]||plainToHtml(answers[k]??'')
+  const setRich=(k:string)=>richSetter(setAnswers,k)
+  const richVal=(k:string)=>richValue(answers,k)
   const [armed,setArmed]=useState<string|null>(null)   // proposition « prise en main » (toucher puis toucher la ligne : repli du glisser-déposer sur écran tactile)
   // Mélange stable (par instance de bloc) des choix de droite de l'appariement,
   // indépendamment de l'ordre des items de gauche — façon Moodle (shufflestems +
@@ -5858,11 +5871,14 @@ function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId,
           borderColor={(answers[key]?.trim()?'#10b981':'#e2e8f0')}/>
       )}
       {block.upload&&(block.type==='open'||block.type==='code'||block.type==='subopen')&&<AttachmentBox attemptId={attemptId??null} num={block.num??''} answers={answers} setAnswers={setAnswers} required={block.upload==='required'}/>}
-      {block.type==='open'&&rich&&(
+      {block.type==='open'&&review&&!!answers[richKey(key)]&&(
+        <div style={{border:'1.5px solid #10b981',borderRadius:8,padding:'12px 14px',fontSize:17,background:'#fff'}}><RichView html={answers[richKey(key)]}/></div>
+      )}
+      {block.type==='open'&&rich&&!review&&(
         <RichAnswer value={richVal(key)} onChange={setRich(key)} allowPaste={allowPaste} placeholder={`Rédigez votre réponse à la question ${block.num}…`}
           borderColor={answers[key]?.trim()?'#10b981':'#e2e8f0'} ariaLabel={`Réponse à la question ${block.num}`}/>
       )}
-      {block.type==='open'&&!rich&&(
+      {block.type==='open'&&(!rich||(review&&!answers[richKey(key)]))&&(
         <textarea value={answers[key]??''} onChange={e=>setAnswers(p=>({...p,[key]:e.target.value}))} rows={6} placeholder={`Rédigez votre réponse à la question ${block.num}…`}
           style={{width:'100%',padding:'12px 14px',border:'1.5px solid #e2e8f0',borderRadius:8,fontSize:17,fontFamily:'inherit',resize:'vertical',color:'#0f172a',outline:'none',boxSizing:'border-box',lineHeight:1.6}}
           onFocus={e=>{(e.target as HTMLElement).style.borderColor='#3b82f6'}}
@@ -5878,7 +5894,9 @@ function PQ({block,answers,setAnswers,onAnswer,mediaMap,blockDownload,attemptId,
                   <span style={{width:26,height:26,borderRadius:'50%',background:'#bbf7d0',color:'#065f46',fontWeight:700,fontSize:15.5,display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>{c.letter}</span>
                   <span style={{fontSize:17,fontWeight:600,color:'#1e293b',lineHeight:1.5}}>{c.text}</span>
                 </div>
-                {rich
+                {review&&!!answers[richKey(sk)]
+                  ?<div style={{border:'1.5px solid #10b981',borderRadius:8,padding:'10px 12px',fontSize:17,background:'#fff'}}><RichView html={answers[richKey(sk)]}/></div>
+                  :rich&&!review
                   ?<RichAnswer value={richVal(sk)} onChange={setRich(sk)} allowPaste={allowPaste} minHeight={100} placeholder="Rédigez votre réponse ici…"
                     borderColor={sv.trim()?'#10b981':'#86efac'} ariaLabel={`Réponse ${c.letter} de la question ${block.num}`}/>
                   :<textarea value={sv} onChange={e=>setAnswers(p=>({...p,[sk]:e.target.value}))} rows={4} placeholder="Rédigez votre réponse ici…"
