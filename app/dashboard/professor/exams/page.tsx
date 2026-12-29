@@ -10,6 +10,7 @@ import { useProgressive } from '@/lib/useProgressive'
 import ShowMore from '@/components/ui/ShowMore'
 import { activateExam } from '@/lib/activateExam'
 import { errMsg } from '@/lib/errors'
+import ExamRecordingsModal from '@/components/exam/ExamRecordingsModal'
 
 const STATUS_CFG: Record<string, { label: string; color: string; bg: string; bar: string; icon: string }> = {
   draft:     { label: 'Brouillon', color: '#64748b', bg: '#f1f5f9', bar: '#cbd5e1', icon: 'fa-edit' },
@@ -38,6 +39,7 @@ export default function ProfessorExamsPage() {
   const { success, error } = useToast()
   const [exams, setExams]           = useState<OnlineExam[]>([])
   const [settingsId, setSettingsId] = useState<number | null>(null)
+  const [recsExam, setRecsExam] = useState<{ id: number; title: string } | null>(null)
   const exams_pg = useProgressive(exams)
   const [loading, setLoading]       = useState(true)
   const [actioning, setActioning]   = useState<number | null>(null)
@@ -124,6 +126,7 @@ export default function ProfessorExamsPage() {
         </Link>
       </div>
 
+      {recsExam && <ExamRecordingsModal examId={recsExam.id} examTitle={recsExam.title} onClose={() => setRecsExam(null)} />}
       {settingsId !== null && <ExamSettingsModal examId={settingsId} onClose={() => setSettingsId(null)} onSaved={() => { setSettingsId(null); load() }} />}
 
       {loading ? (
@@ -157,7 +160,7 @@ export default function ProfessorExamsPage() {
               {exams_pg.shown.map(exam => (
                 <ExamCard key={exam.id} exam={exam} actioning={actioning}
                   onActivate={activate} onClose={closeExam} onExtend={extend}
-                  onDelete={deleteExam} onSettings={setSettingsId} />
+                  onDelete={deleteExam} onSettings={setSettingsId} onRecordings={(id, title) => setRecsExam({ id, title })} />
               ))}
               <div style={{ gridColumn: "1 / -1" }}><ShowMore pg={exams_pg} label="examens" /></div>
             </div>
@@ -170,7 +173,7 @@ export default function ProfessorExamsPage() {
 
 /* ── Carte examen ─────────────────────────────────────────────────────────── */
 function ExamCard({
-  exam, actioning, onActivate, onClose, onExtend, onDelete, onSettings,
+  exam, actioning, onActivate, onClose, onExtend, onDelete, onSettings, onRecordings,
 }: {
   exam: OnlineExam
   actioning: number | null
@@ -179,6 +182,7 @@ function ExamCard({
   onExtend:   (id: number) => void
   onDelete:   (id: number, title: string) => void
   onSettings: (id: number) => void
+  onRecordings: (id: number, title: string) => void
 }) {
   const now   = new Date()
   const start = new Date(exam.start_time)
@@ -259,6 +263,14 @@ function ExamCard({
           style={btn('rgba(13,148,136,.1)', '#0f766e')}>
           <i className="fas fa-display" /> Prévisualiser
         </Link>
+
+        {/* Enregistrements vidéo (examen commencé) */}
+        {exam.status !== 'draft' && exam.status !== 'scheduled' && (
+          <button onClick={() => onRecordings(exam.id, exam.title)} title="Voir les enregistrements vidéo de cet examen"
+            style={btn('rgba(37,99,235,.1)', '#1d4ed8')}>
+            <i className="fas fa-film" /> Enregistrements
+          </button>
+        )}
 
         {/* Rattrapage — examen terminé (organiser) ou session de rattrapage (ajouter des étudiants) */}
         {(effectiveStatus === 'closed' || exam.makeup_of_id) && (

@@ -8,6 +8,7 @@ import { useToast } from '@/contexts/ToastContext'
 import type { OnlineExam } from '@/types'
 import ExamDetailModal from './ExamDetailModal'
 import ExamCopiesModal from './ExamCopiesModal'
+import ExamRecordingsModal from '@/components/exam/ExamRecordingsModal'
 import { useProgressive } from '@/lib/useProgressive'
 import ShowMore from '@/components/ui/ShowMore'
 import { activateExam } from '@/lib/activateExam'
@@ -65,6 +66,7 @@ export default function AdminExamsPage() {
   const [detailExam,  setDetailExam]  = useState<OnlineExam | null>(null)
   const [copiesExamId, setCopiesExamId] = useState<number | null>(null)
   const [copiesTitle,  setCopiesTitle]  = useState('')
+  const [recsExam, setRecsExam] = useState<{ id: number; title: string } | null>(null)
 
   /* Rallonger modal */
   const [extendId,   setExtendId]   = useState<number | null>(null)
@@ -313,6 +315,14 @@ export default function AdminExamsPage() {
                     </button>
                   )}
 
+                  {/* Enregistrements vidéo (examen commencé) */}
+                  {!(isDraft || isScheduled) && (
+                    <button onClick={() => setRecsExam({ id: exam.id, title: exam.title })} title="Voir les enregistrements vidéo de cet examen"
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 13px', background: 'var(--surface)', border: '1px solid #bfdbfe', borderRadius: 8, fontSize:14.5, fontWeight: 600, color: '#1e3a8a', cursor: 'pointer' }}>
+                      <i className="fas fa-film" />Enregistrements
+                    </button>
+                  )}
+
                   {/* Rattrapage — examen terminé (organiser) ou session de rattrapage (ajouter des étudiants) */}
                   {(isClosed || (exam.end_time && new Date(exam.end_time) < new Date()) || exam.makeup_of_id) && (
                     <Link href={`/dashboard/admin/exams/${exam.id}#rattrapage`} title="Organiser un rattrapage pour les étudiants absents, sans moyens ou empêchés"
@@ -436,6 +446,10 @@ export default function AdminExamsPage() {
           examTitle={copiesTitle}
           onClose={() => setCopiesExamId(null)}
         />
+      )}
+
+      {recsExam && (
+        <ExamRecordingsModal examId={recsExam.id} examTitle={recsExam.title} onClose={() => setRecsExam(null)} />
       )}
 
     </div>
